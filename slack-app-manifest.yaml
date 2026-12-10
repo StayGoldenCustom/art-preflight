@@ -1,0 +1,40 @@
+# Slack app manifest for /art
+# Create at api.slack.com/apps > Create New App > From a manifest > paste this.
+# URLs point at the Magic Art Engine Lovable Cloud project (oeiitefzpusmxbveoeen).
+
+display_information:
+  name: Art Tools
+  description: Preflight, Clean & Redraw, Vectorize and Logo Remix from Magic Art Engine
+  background_color: "#1a1a1a"
+
+features:
+  bot_user:
+    display_name: Art Tools
+    always_online: true
+  slash_commands:
+    - command: /art
+      url: https://oeiitefzpusmxbveoeen.supabase.co/functions/v1/slack-commands
+      description: Preflight, clean up, vectorize or remix artwork
+      should_escape: false
+
+oauth_config:
+  scopes:
+    bot:
+      - commands        # /art
+      - chat:write      # post results
+      - im:write        # open a DM with the user
+      - files:read      # download files uploaded in the modal
+      - files:write     # attach results to the DM
+      - users:read      # user name for the run log
+
+settings:
+  interactivity:
+    is_enabled: true
+    request_url: https://oeiitefzpusmxbveoeen.supabase.co/functions/v1/slack-interactions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
+
+# After installing to the workspace, copy into Lovable secrets:
+#   SLACK_BOT_TOKEN       (OAuth & Permissions > Bot User OAuth Token, starts xoxb-)
+#   SLACK_SIGNING_SECRET  (Basic Information > App Credentials)

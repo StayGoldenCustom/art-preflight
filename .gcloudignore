@@ -1,0 +1,9 @@
+# Only the files the container needs get uploaded to Cloud Build
+*
+!Dockerfile
+!preflight-rules.json
+!service/
+!service/app.py
+!service/requirements.txt
+!service/preflight/
+!service/preflight/*.py

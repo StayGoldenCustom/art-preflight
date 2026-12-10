@@ -1,0 +1,458 @@
+{
+ "3": {
+  "name": "Spaceballer",
+  "issues": [
+   [
+    "Engraving-style hatching",
+    "Fail: needs redraw",
+    "The suit, boots and arm are shaded with fine parallel and cross-hatched lines. At 3.5\" most are well under 1 mm, and the black gaps between them are thinner still, so they fill in and turn into a grey blur. The digitizer would have to redraw the shading as a few bold lines."
+   ],
+   [
+    "Reverse (knock-out) line art",
+    "Attention",
+    "The design is white lines on black, so the detail lives in thin black gaps. Gaps close up in thread faster than lines thin out, and every fill sinks a little into the fabric."
+   ],
+   [
+    "Tiny details",
+    "Attention",
+    "Stars, dots, the small leaves, the planet ring, the visor reflection and the patches on the suit are around 1 mm or less. Expect them dropped or simplified."
+   ],
+   [
+    "Black background",
+    "Attention",
+    "On a black garment the black is just the fabric and only the white stitches. On any other colour the black would need a full fill behind the art: a very high stitch count, stiff and heavy. Confirm the garment colour."
+   ],
+   [
+    "Text",
+    "Note",
+    "SPACEBALLER is about 0.33\" tall with a hand-drawn outline style. Readable, but the outlines need to be at least 1 mm."
+   ],
+   [
+    "Low-resolution file",
+    "Attention",
+    "309 x 342 px, about 96 DPI at 3.5\"."
+   ]
+  ],
+  "gaps": [
+   "Line width is measured on the shape's outline (transparency), not between colours. Once the black background is removed, the white lines sit inside one solid shape, so the hairline hatching isn't measured at all. A line and gap check between colours would catch this.",
+   "Hatching texture isn't flagged: 2 flat colours, so colour count, shading and texture all pass."
+  ],
+  "question": "Should engraving or hatched line art like this be a fail (needs redraw) or attention? And for black-background art, should Preflight always ask what the garment colour is?"
+ },
+ "4": {
+  "name": "Blue Claw Restaurant & Crab House",
+  "issues": [
+   [
+    "Photo of a physical sign or garment, not artwork",
+    "Fail: needs original art",
+    "The glare streaks, uneven lighting and soft shadows show this was photographed. Thread can't reproduce the lighting, and the digitizer has to guess at the real shapes. Ask the customer for the original logo file."
+   ],
+   [
+    "Thin outlines on the lettering",
+    "Attention",
+    "RESTAURANT and CRAB HOUSE are red letters with a thin cream outline, roughly 0.5 mm at this size. Outlines under 1 mm break up or get dropped, and the letters themselves are only about 0.2\" tall."
+   ],
+   [
+    "Very small text",
+    "Attention",
+    "BURLINGTON, N.J. is about 0.1\" tall, under the 0.25\" minimum. It won't read."
+   ],
+   [
+    "Fine detail in the crab",
+    "Attention",
+    "The cream linework on the shell, the shading lines on the claws and the thin leg outlines are under 1 mm and will merge or need simplifying."
+   ],
+   [
+    "Busy background",
+    "Attention",
+    "Black with light reflections, not a solid colour, so it can't be cleanly separated from the art."
+   ],
+   [
+    "Low-resolution file",
+    "Attention",
+    "347 x 294 px, about 99 DPI at 3.5\"."
+   ]
+  ],
+  "gaps": [
+   "Thin outlines around letters are another colour-to-colour edge, so the line-width check can't see them (same gap as Spaceballer). The visual review's fine-detail list is what catches them.",
+   "No check names 'this is a photo of a sign or shirt'. Shading and texture flag it, but the message doesn't tell the Account Executive to ask for the original file."
+  ],
+  "question": "Should a photo of a sign, shirt or other physical item be its own fail with the message 'Ask the customer for the original logo file'?"
+ },
+ "5": {
+  "name": "Cyberbaby Robotics",
+  "issues": [
+   [
+    "Gradient lettering",
+    "Fail: needs redraw",
+    "CYBERBABY fades from white to cyan inside each letter. Thread can't blend, so it becomes one flat colour, or two with a hard split."
+   ],
+   [
+    "Address, phone and website line",
+    "Fail: remove",
+    "The contact line is about 0.04\" tall at this size. It can't be stitched at all and should come off the embroidery version."
+   ],
+   [
+    "ROBOTICS tagline",
+    "Attention",
+    "Widely spaced letters about 0.1\" tall, under the 0.25\" minimum."
+   ],
+   [
+    "Circuit-board background",
+    "Attention",
+    "The red panel is covered in thin traces and small dots, mostly under 1 mm. Stitching the full red panel plus traces would be a very heavy, stiff piece; usually the panel is dropped and the garment shows through."
+   ],
+   [
+    "Robot mascot",
+    "Attention",
+    "Glowing eyes, gradient shading on the body and small details (antenna tip, chest light, hand) need flattening and simplifying."
+   ],
+   [
+    "Wide banner shape",
+    "Attention",
+    "At 3.5\" wide the whole logo is only 1.2\" tall, so everything shrinks. This layout suits a larger placement (back or full front), or a stacked version for left chest."
+   ],
+   [
+    "Thin lines",
+    "Attention",
+    "Thinnest measured 0.5 mm."
+   ]
+  ],
+  "gaps": [
+   "Nothing flags contact details (address, phone, website) as text to remove for embroidery. The visual review could name it.",
+   "Nothing warns about a wide or tall logo at a small size (aspect ratio vs placement)."
+  ],
+  "question": "Should Preflight call out contact lines (address, phone, website) as 'remove for embroidery'? And should a wide banner logo at left-chest size get a 'consider a larger placement or stacked version' note?"
+ },
+ "6": {
+  "name": "Three headshot photos",
+  "issues": [
+   [
+    "Photographs of people",
+    "Fail",
+    "Embroidery can't reproduce a photo: skin tones, soft shading and facial detail all need smooth blends. A portrait has to be redrawn as a simplified illustration first, and likeness is hard to keep."
+   ],
+   [
+    "Faces far too small",
+    "Fail",
+    "Three faces across 3.5\" leaves each oval about 1\" wide. Eyes, nose and mouth would be 1 to 2 mm features: they'd merge, and the people wouldn't be recognisable."
+   ],
+   [
+    "Thin oval frames",
+    "Attention",
+    "The dark frames around each photo are around 1 mm or less."
+   ],
+   [
+    "Background",
+    "Note",
+    "Flat grey, removed cleanly."
+   ]
+  ],
+  "gaps": [
+   "Preflight already fails this on shading (77 shades). With the visual review it also fails photo-realistic detail. Nothing new needed to catch it."
+  ],
+  "question": "Do we ever take portrait work for embroidery (redrawn as an illustration, at a larger size), or should Preflight say photos of people can't be embroidered?"
+ },
+ "7": {
+  "name": "City of Long Beach seal",
+  "issues": [
+   [
+    "Picture of an existing embroidered patch",
+    "Fail: needs original art",
+    "The stitch texture shows this is a photo or render of a patch that's already been sewn, not the artwork. Digitizing from a stitched image means re-guessing every shape. Ask for the original seal file (cities usually have a vector)."
+   ],
+   [
+    "Detailed scene in the centre",
+    "Fail: needs simplifying",
+    "Sun, ship, sailboat, oil derricks, mountains and a seated figure with a wheel and cornucopia, all inside about 1.5\" at this size. Most of those parts are 1 to 3 mm and would merge."
+   ],
+   [
+    "Tiny motto",
+    "Attention",
+    "URBS AMICITIAE on the banner is about 0.08\" tall."
+   ],
+   [
+    "Colour count",
+    "Attention",
+    "Red, yellow, black, white, two blues, green, grey and brown: about 9, over 6 plus black and white."
+   ],
+   [
+    "Thin rings and outlines",
+    "Attention",
+    "The white and black rings between the red band and the centre are about 1 mm or less."
+   ],
+   [
+    "Screenshot clutter",
+    "Attention",
+    "The 'a day ago' caption and a sliver of interface at the edge are part of the image. Preflight flags the background as not solid."
+   ],
+   [
+    "Low-resolution file",
+    "Attention",
+    "About 71 DPI at 3.5\"."
+   ]
+  ],
+  "gaps": [
+   "Colour count passed: the stitch texture blends the colours, so they don't count as separate flat areas. The visual review's photo-of-object check covers this."
+  ],
+  "question": "For a seal this detailed, is the answer 'ask for the original and expect the centre to be simplified', or is it simply too detailed for a left chest (suggest 4\" or larger)?"
+ },
+ "8": {
+  "name": "The Craft Menagerie",
+  "issues": [
+   [
+    "Distressed (grunge) lettering",
+    "Attention: will stitch solid",
+    "\"The Craft\" and MENAGERIE have a worn, speckled texture. Thread can't show the wear, so the letters stitch as clean solid shapes, or the digitizer spends time faking it with gaps."
+   ],
+   [
+    "Thin vine wreath",
+    "Attention",
+    "The circular vine is a single line about 0.7 mm wide at this size (measured). It needs to be at least 1 mm, or it'll break up."
+   ],
+   [
+    "Tiny leaves and flowers",
+    "Attention",
+    "The small leaves on the vine and the flowers' petals, centres and outlines are 1 to 2 mm. They'll be simplified."
+   ],
+   [
+    "Thin script strokes",
+    "Attention",
+    "The hairline parts of the \"The Craft\" script, including the swashes, are under 1 mm."
+   ],
+   [
+    "Small tagline",
+    "Attention",
+    "\"Let your creativity blossom\" is about 0.12\" tall, under the 0.25\" minimum."
+   ],
+   [
+    "Resolution",
+    "Attention",
+    "About 147 DPI at 3.5\", just under the 150 limit."
+   ]
+  ],
+  "gaps": [
+   "Distressed texture isn't measured: the art has flat colours, so shading and texture pass. The visual review would have to name it."
+  ],
+  "question": "Distressed or grunge lettering: should Preflight flag it (attention: will stitch solid), or ignore it since the digitizer just cleans it up?"
+ },
+ "9": {
+  "name": "Threads, Hand Stitched Quilts",
+  "issues": [
+   [
+    "Very low resolution",
+    "Fail",
+    "159 x 132 px, about 36 DPI at 3.5\" wide. Under the new 150 DPI rule this fails on its own."
+   ],
+   [
+    "Sketch-style hatching on the spool",
+    "Fail: reduce detail",
+    "The spool's ends and the wound thread are drawn with many fine parallel lines. That's hatching, so detail will need to be reduced."
+   ],
+   [
+    "Small tagline",
+    "Fail",
+    "HAND STITCHED QUILTS is about 0.1\" tall at this size, under 0.25\"."
+   ],
+   [
+    "Thin stems, leaves and needle",
+    "Attention",
+    "The leafy sprigs, their stems and the needle and thread tail are hairlines. They're doable as running stitch, but small leaves will be simplified."
+   ],
+   [
+    "THREADS lettering",
+    "Note",
+    "Thin serif letters about 0.3\" tall. Readable, though the serifs will soften."
+   ],
+   [
+    "One colour",
+    "Note",
+    "All black, so colour count is no issue."
+   ]
+  ],
+  "gaps": [
+   "Preflight measures the resolution fail and texture. The hatching and tagline fails come from the visual review."
+  ],
+  "question": ""
+ },
+ "10": {
+  "name": "Handmade Workshop (soap and candle)",
+  "issues": [
+   [
+    "Very low resolution",
+    "Fail",
+    "170 x 181 px, about 52 DPI at 3.5\" tall."
+   ],
+   [
+    "Engraving-style hatching",
+    "Fail: reduce detail",
+    "The soap bars and candle are shaded with fine hatching and grey tones, like a vintage engraving. Detail will need to be reduced to outlines and a few bold lines."
+   ],
+   [
+    "Grey tones",
+    "Attention",
+    "The shading uses several greys rather than one ink colour. Thread would need 2 or 3 greys, or the shading dropped."
+   ],
+   [
+    "Twine and wick",
+    "Attention",
+    "The string around the soap, the bow on the jar and the wick are hairlines. Doable as running stitch."
+   ],
+   [
+    "Dashed circle border",
+    "Attention",
+    "Short dashes about 1 to 2 mm long. Usually done as a running or bean stitch, but the dashes may be spaced differently."
+   ],
+   [
+    "Curved lettering",
+    "Note",
+    "HANDMADE and WORKSHOP are about 0.25 to 0.3\" tall, right at the minimum. Thin letters will soften."
+   ]
+  ],
+  "gaps": [
+   "Preflight measures resolution and texture. Hatching comes from the visual review."
+  ],
+  "question": "Dashed or stitched-look borders like this circle: fine as a running or bean stitch (no flag), or flag them as attention?"
+ },
+ "11": {
+  "name": "Handmade Workshop (scissors, tape measure, spool)",
+  "issues": [
+   [
+    "Very low resolution",
+    "Fail",
+    "181 x 177 px, about 52 DPI at 3.5\"."
+   ],
+   [
+    "Sketch hatching",
+    "Fail: reduce detail",
+    "The spool, the scissor blades and the coiled tape are shaded with fine hatching lines. Detail will need to be reduced."
+   ],
+   [
+    "Tape measure markings",
+    "Attention: simplify",
+    "The tick marks and numbers on the tape are well under 1 mm and can't be stitched. They'll be dropped or suggested with a few lines."
+   ],
+   [
+    "Scalloped badge border",
+    "Attention",
+    "A single thin line, about 0.5 mm at this size. Doable as a running stitch."
+   ],
+   [
+    "Lettering",
+    "Note",
+    "HANDMADE (arched, about 0.25\") and the Workshop script are at the minimum. The script's thin strokes will soften."
+   ]
+  ],
+  "gaps": [
+   "Same pattern as logo 10: Preflight measures resolution; hatching and the tape markings come from the visual review."
+  ],
+  "question": ""
+ },
+ "12": {
+  "name": "Handmade Workshop (thimble)",
+  "issues": [
+   [
+    "Very low resolution",
+    "Fail",
+    "198 x 208 px, about 59 DPI at 3.5\" tall."
+   ],
+   [
+    "Thimble dimples and shading",
+    "Fail: reduce detail",
+    "The thimble is covered in dozens of tiny dimple dots, each well under 1 mm, plus hatched shading on its sides. That's hatching and stipple, so detail will need to be reduced to a simple pattern or a few rows of dots."
+   ],
+   [
+    "Small lettering",
+    "Fail",
+    "HANDMADE in the ribbon and WORKSHOP below are about 0.2\" tall at this size, under 0.25\"."
+   ],
+   [
+    "Ribbon banner outline",
+    "Attention",
+    "The banner and its folds are drawn with thin lines, around 1 mm. Doable as running stitch."
+   ],
+   [
+    "Sunburst rays",
+    "Note",
+    "Short radiating dashes. Like the dashed border on logo 10, done as running stitch, so no flag."
+   ]
+  ],
+  "gaps": [
+   "Preflight measures only the resolution fail here. The stipple, hatching and 0.2\" text come from the visual review. The line-width check didn't flag the banner lines: at 59 DPI a 1 mm line is barely 2 pixels, too coarse to measure."
+  ],
+  "question": ""
+ },
+ "13": {
+  "name": "Workshop (preserve jar)",
+  "issues": [
+   [
+    "Very low resolution",
+    "Fail",
+    "204 x 213 px, about 61 DPI at 3.5\" tall."
+   ],
+   [
+    "Sketch detail inside the jar",
+    "Fail: reduce detail",
+    "The fruit or flowers in the jar, the cloth lid and the glass are drawn with fine sketch lines and hatching. Detail will need to be reduced to a few bold shapes."
+   ],
+   [
+    "Small lettering",
+    "Fail",
+    "Workshop in the banner across the jar is about 0.2\" tall, a thin script, under 0.25\"."
+   ],
+   [
+    "Scalloped badge border and lines",
+    "Attention",
+    "The scalloped circle and the jar outline are thin lines, measured at 1.0 mm. Doable as running stitch."
+   ],
+   [
+    "Bow and string on the lid",
+    "Attention",
+    "Hairline loops, simplified or done as running stitch."
+   ],
+   [
+    "Sunburst rays",
+    "Note",
+    "Radiating dashes: running stitch, no flag."
+   ]
+  ],
+  "gaps": [
+   "Preflight measures resolution and the 1.0 mm line; hatching and the small script come from the visual review."
+  ],
+  "question": ""
+ },
+ "14": {
+  "name": "Handmade Workshop (hands with hammer and nail)",
+  "issues": [
+   [
+    "Very low resolution",
+    "Fail",
+    "210 x 185 px, about 60 DPI at 3.5\" wide."
+   ],
+   [
+    "Engraving-style hands",
+    "Fail: reduce detail",
+    "The two hands and cuffs are shaded with fine hatching and contour lines, like an old woodcut. Detail will need to be reduced to clean outlines and a few bold lines."
+   ],
+   [
+    "Small lettering",
+    "Fail",
+    "WORKSHOP in the box at the bottom is about 0.2\" tall, under 0.25\". HANDMADE across the top is about 0.25\", right at the limit."
+   ],
+   [
+    "Nail, hammer handle and wood pile",
+    "Attention",
+    "The nail and the hammer's handle are hairline shapes, and the small pile of wood pieces below is 1 to 2 mm detail. Simplify, or run as running stitch."
+   ],
+   [
+    "Dashed circle",
+    "Note",
+    "Running stitch, no flag."
+   ]
+  ],
+  "gaps": [
+   "Preflight measures resolution and the 1.0 mm line; the hatching and the small text come from the visual review."
+  ],
+  "question": ""
+ }
+}
