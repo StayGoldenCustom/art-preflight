@@ -1,5 +1,5 @@
 {
-  "version": "0.6.1",
+  "version": "0.7.0",
   "notes": "Thresholds marked status=confirmed came from Matt or Knowledge Hub SOPs. status=proposed are starting points to calibrate against the test set before go-live. Statuses: pass, attention, fail, cannot_check.",
   "accepted_files": {
     "vector": [
@@ -180,20 +180,23 @@
           "on_fail": "fail",
           "status": "confirmed",
           "fix": "clean_redraw",
-          "message": "Under 300 DPI at print size. Expect blur and a white haze at the edges."
+          "message": "Under 300 DPI at print size. Expect blur and a white haze at the edges.",
+          "note": "300 DPI is required for a pass on all raster art, photos included (Matt 2026-12-10)."
         },
         {
           "id": "has_background",
           "on_fail": "fail",
           "status": "confirmed",
-          "message": "Artwork has a background. DTF prints every pixel, including the background."
+          "message": "Artwork has a background. DTF prints every pixel, including the background.",
+          "note": "A full photo (no transparency, edges not one solid colour) is acceptable and prints as a rectangle (Matt 2026-12-10, Milford House)."
         },
         {
           "id": "edge_semi_transparency",
           "max_edge_width_px_at_300dpi": 2,
           "on_fail": "attention",
           "status": "proposed",
-          "message": "Soft edges wider than the allowed tolerance will show as a white line or haze."
+          "message": "Soft edges wider than the allowed tolerance will show as a white line or haze.",
+          "note": "Vector files are only checked when they contain placed images, transparency or gradients (Matt 2026-12-10). Measured in the file's own pixels: semi-transparent pixels more than 2 px from solid art. Normal 1 to 2 px anti-aliasing is ignored at any size (DTF calibration 2026-12-10)."
         },
         {
           "id": "large_semi_transparent_area",
@@ -206,16 +209,17 @@
           "status": "proposed",
           "highlight": true,
           "fix": "action_seps_halftone",
-          "message": "Large semi-transparent areas (smoke, hair, glow) get a white underbase and print lighter than expected."
+          "message": "Large semi-transparent areas (smoke, hair, glow) get a white underbase and print lighter than expected.",
+          "note": "Vector files are only checked when they contain placed images, transparency or gradients (Matt 2026-12-10)."
         },
         {
           "id": "out_of_gamut",
-          "delta_e_max": 10,
+          "delta_e_max": 15,
           "min_area_pct": 1,
           "on_fail": "attention",
           "status": "confirmed",
           "highlight": true,
-          "note": "Generic CMYK profile. Only flag big colour shifts (CIEDE2000 above 10).",
+          "note": "Generic CMYK profile. Only big shifts are flagged (CIEDE2000 above 15). Neutral blacks and greys and very dark colours are never flagged. Raised from 10 after calibration: mint (Hooked On BJJ, OK per Matt), dark navy (Caseley) and dark olive (MacDonald) all shifted about 11.",
           "message": "Some colours (neons, strong oranges, some blues) are outside CMYK and will print duller. Consider screen print for an exact match."
         },
         {
@@ -224,10 +228,31 @@
           "min_feature_pt_colour": 2.0,
           "on_fail": "attention",
           "status": "confirmed",
-          "note": "Matt 2026-12-10: pure white holds at 1 pt; any other colour under 2 pt is flagged (may not stick; underbase choke may need adjusting, especially at left chest size).",
+          "note": "Matt 2026-12-10: pure white holds at 1 pt; any other colour under 2 pt is flagged (may not stick; underbase choke may need adjusting, especially at left chest size). Only separate pieces that are thin all the way through are flagged. Width is measured across all touching colours (an outline added to thicken a fill counts), and thin parts attached to a thicker shape are fine (Matt 2026-12-10, Coumac Farms). Only #FFFFFF counts as white; every other colour is choked by default, light colours included. A separate thin piece at least 0.5\" across holds (Waaywood table at 10\").",
           "message_white": "White lines under 1 pt are too thin to print reliably.",
-          "message_colour": "Thin coloured lines or detail may not stick to the garment. The underbase may need its choke adjusted, especially at left chest size.",
-          "message": "Thin lines may not print or stick reliably."
+          "message_colour": "Thin pieces in a colour other than pure white may not stick to the garment. Anything that isn't #FFFFFF gets choked, so the underbase may need its choke adjusted, especially at left chest size.",
+          "message": "Thin lines may not print or stick reliably.",
+          "hold_span_in": 0.5
+        },
+        {
+          "id": "halftone_dots",
+          "min_dots": 50,
+          "max_median_pt": 1.0,
+          "on_fail": "attention",
+          "status": "confirmed",
+          "note": "Matt 2026-12-10 (Waaywood): tiny halftone dots get a warning to reduce the choke. Waaywood dots are about 0.4 pt at 4\" (flagged) and 1.0 pt at 10\" (not flagged). Under 500 dots it's worded as tiny specks, not halftone (Matt 2026-12-10, MacDonald).",
+          "message": "Tiny halftone dots may disappear when the underbase is choked. Reduce the choke for this print.",
+          "halftone_min_dots": 500,
+          "message_specks": "Tiny loose specks may disappear when the underbase is choked. Reduce the choke for this print."
+        },
+        {
+          "id": "off_white",
+          "near_white_min": 235,
+          "min_area_pct": 5,
+          "on_fail": "attention",
+          "status": "confirmed",
+          "note": "Matt 2026-12-10 (MacDonald, text #FDFCF5): near-white that isn't #FFFFFF gets choked like any colour, so flag it.",
+          "message": "Light areas are off-white ({hex}), not pure white, so they'll be choked like a colour. Change them to #FFFFFF if they're meant to be white."
         },
         {
           "id": "clipping_masks",
@@ -246,12 +271,11 @@
           "message": "Pattern fills must be converted before printing."
         },
         {
-          "id": "heat_box",
-          "max_solid_area_pct": null,
+          "id": "name_colour",
           "on_fail": "attention",
-          "status": "proposed",
-          "fix": "action_seps_halftone",
-          "message": "Large solid area will feel stiff and hot. Consider a halftone treatment."
+          "status": "confirmed",
+          "note": "Matt 2026-12-10: a file name saying WHITE on art that isn't all white gets flagged, never failed. Names never cause a fail.",
+          "message_white": "The file name says white, but the artwork has other colours. Check this is the right version."
         }
       ]
     },

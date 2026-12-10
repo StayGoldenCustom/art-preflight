@@ -1,0 +1,342 @@
+{
+ "1": {
+  "4x4": [
+   [
+    "Mint green is outside CMYK",
+    "attention",
+    "Agree",
+    "The bright mint on the right of the hook can't be hit in CMYK and will print a duller green. Fair to flag so the customer expects it."
+   ],
+   [
+    "Black belt flagged as out of gamut",
+    "false",
+    "Wrong flag",
+    "Pure RGB black reads as 'outside CMYK' against the generic profile, but black prints fine on DTF. I'll stop neutral blacks and greys being flagged."
+   ],
+   [
+    "White outlines on the belt and the dashes",
+    "note",
+    "OK",
+    "They measure over 1 pt at this size, so they pass. Smallest white detail is the outline between the belt pieces."
+   ]
+  ],
+  "10x10": [
+   [
+    "Same colour flags as 4x4",
+    "attention",
+    "Agree on mint, not black",
+    "Size doesn't change gamut, so the result is the same."
+   ],
+   [
+    "Nothing else",
+    "note",
+    "OK",
+    "Vector, so resolution and thin lines are no concern at 10 inches."
+   ]
+  ],
+  "general": [
+   "The file name says 'white text logo' but the art is full colour (blue, mint, black, red, white). Worth knowing if this was meant to be the white version.",
+   "Large solid areas (heat box) isn't measured yet. The belt and the hook are solid fills; at 10x10 that's a fair amount of solid print."
+  ],
+  "question": "Is mint-outside-CMYK worth a flag for you, and should black never be flagged? Anything else you'd call out on this one, at either size?"
+ },
+ "2": {
+  "4x4": [
+   [
+    "'Soft edges' flag on the distress specks",
+    "false",
+    "Wrong flag",
+    "This is a vector file, so there are no soft edges. The amber dots are the smoothing on the edges of the tiny distress holes when Preflight draws it at 4 inches. I'd skip the soft-edge check for vector art."
+   ],
+   [
+    "Tiny distress holes in the white",
+    "attention",
+    "Your call",
+    "At 4\" the smallest specks are well under 1 pt. On film they'll likely fill in or close up, so the distressed look gets softer. It still prints; it just looks cleaner than the art."
+   ]
+  ],
+  "10x10": [
+   [
+    "Passes",
+    "note",
+    "Agree",
+    "All white, vector, and every speck is big enough at 10 inches. Nothing to flag."
+   ]
+  ],
+  "general": [
+   "All white, so the white-only rules apply: lines hold at 1 pt and the file-name check has nothing to say."
+  ],
+  "question": "Should tiny knocked-out specks in distressed art be flagged at small sizes (attention: 'distress may fill in'), or left alone? And agree the soft-edge flag on vector files is wrong?"
+ },
+ "3": {
+  "4x4": [
+   [
+    "Now passes",
+    "note",
+    "Updated",
+    "With your rule (whole width across touching colours, thin parts attached to bigger shapes are fine), nothing is flagged at 4x4."
+   ]
+  ],
+  "10x10": [
+   [
+    "One tiny black curl by the cow's neck",
+    "attention",
+    "Your call",
+    "It's a separate piece, about 1 pt wide and a few points long. At 4x4 it's too small to count, at 10x10 it's just big enough. Real but minor."
+   ]
+  ],
+  "general": [
+   "Decisions recorded: gold dashes OK, outline added to thicken the yellow is fine, tail and grass OK on total thickness."
+  ],
+  "question": "Already reviewed. Only open point: is a lone 1 pt curl at 10x10 worth a flag?"
+ },
+ "4": {
+  "4x4": [
+   [
+    "Passes",
+    "note",
+    "Agree",
+    "Pure white vector text. The thinnest bits are the serifs and the hairline joins in 'Golfing', but they're attached to the letters, so they hold."
+   ]
+  ],
+  "10x10": [
+   [
+    "Passes",
+    "note",
+    "Agree",
+    "Nothing changes at a bigger size."
+   ]
+  ],
+  "general": [
+   "File name says WHITE and the art is all white, so the name check stays quiet. That's the right behaviour."
+  ],
+  "question": "Agree this one is clean at both sizes?"
+ },
+ "5": {
+  "4x4": [
+   [
+    "Loose strokes in the bushes and grass",
+    "attention",
+    "Agree at this size",
+    "Dozens of short separate strokes, about 1 pt at 4 inches. They're each on their own, so with your rule they're the pieces most likely to lift."
+   ],
+   [
+    "Table and chairs",
+    "attention",
+    "Agree",
+    "Thin separate linework, as low as 0.4 pt. Even the frame of the table is too fine at 4 inches."
+   ],
+   [
+    "Halftone dots in the bushes",
+    "note",
+    "Not flagged",
+    "At 4 inches the dots are tiny specks. Preflight ignores specks, so they're not flagged. Worth knowing they may drop out."
+   ]
+  ],
+  "10x10": [
+   [
+    "Table and chairs",
+    "attention",
+    "Agree",
+    "Still the thinnest part at 10 inches (about 0.5 pt in places). This is the one bit I'd expect to be fragile at the real back-print size."
+   ],
+   [
+    "A few bark and grass strokes",
+    "attention",
+    "Borderline",
+    "Short separate strokes just under 2 pt. Probably OK."
+   ],
+   [
+    "Halftone dots",
+    "note",
+    "OK",
+    "Big enough at 10 inches."
+   ]
+  ],
+  "general": [
+   "One colour: pale cream-yellow. Preflight treats it as a colour, so the 2 pt limit applies, not the 1 pt white limit. If cream is printed as its own ink on the usual white underbase, that's right.",
+   "File name says it's a back print, so 10x10 is the size that matters. 4x4 is only shown for comparison."
+  ],
+  "question": "Reviewed. After your changes: halftone dots flagged at 4x4 only, table and chairs OK at 10x10, a few short bark strokes still flagged at 10x10."
+ },
+ "6": {
+  "4x4": [
+   [
+    "'Has a background' fail",
+    "attention",
+    "I'd soften this",
+    "It's a full photo, not a logo sitting in a white box. On DTF it prints as a solid rectangle, sky included. That can be exactly what the customer wants. I'd make it attention: 'prints as a full rectangle, including the sky. Confirm, or cut the photo out.'"
+   ],
+   [
+    "Resolution",
+    "note",
+    "OK",
+    "2000 px across 4 inches is 500 DPI."
+   ]
+  ],
+  "10x10": [
+   [
+    "'Has a background'",
+    "attention",
+    "Same as 4x4",
+    ""
+   ],
+   [
+    "200 DPI at 10 inches",
+    "fail",
+    "Agree, but your call",
+    "Under the 300 DPI rule, and Preflight says it's good to about 6.7 inches wide. Photos usually hide low resolution better than logos do, so it may still look fine at 200 DPI."
+   ]
+  ],
+  "general": [
+   "The image only shows the people and the house; nothing here is a sticking risk. The heavy vintage tint will print as it looks."
+  ],
+  "question": "Reviewed: full photo background is acceptable (now passes with a note). 300 DPI stays required, so 10x10 fails."
+ },
+ "7": {
+  "4x4": [
+   [
+    "Soft outer edge",
+    "attention",
+    "Agree",
+    "It's an AI image cut out of its background, and the cream border fades over a few pixels at the very edge. That fade gets underbase and can show as a faint haze or line around the badge. Small, but real."
+   ],
+   [
+    "Resolution",
+    "note",
+    "OK",
+    "1254 px across 4 inches is 313 DPI, just over the line. Preflight says it's good to about 4 inches."
+   ]
+  ],
+  "10x10": [
+   [
+    "121 DPI",
+    "fail",
+    "Agree",
+    "Well under 300. It needs Clean & Redraw or a bigger file to go this size."
+   ],
+   [
+    "Soft outer edge",
+    "attention",
+    "Agree",
+    "Same as 4x4, and more visible bigger."
+   ]
+  ],
+  "general": [
+   "Colour check changed: before, Preflight flagged the dark navy band as outside CMYK. Every colour flag in this set (your mint, this navy, the dark olive on MacDonald) was a shift of about 11 against a limit of 10. I've raised the limit to 15 and stopped flagging very dark colours. Real neons and strong oranges shift 15 or more, but there are none in this set to prove it.",
+   "Photo-style AI art is fine for DTF otherwise; it's a full-colour print."
+  ],
+  "question": "Reviewed: agreed."
+ },
+ "8": {
+  "4x4": [
+   [
+    "Text is off-white, not #FFFFFF",
+    "attention",
+    "Missed",
+    "The lettering is #FDFCF5, a warm off-white. By your rule it gets choked like a colour. Easy fix: change it to pure #FFFFFF. Preflight doesn't call this out by name yet."
+   ],
+   [
+    "Soft edges on the text and palm fronds",
+    "attention",
+    "Agree",
+    "About 9% of the art is semi-transparent: a soft halo around every letter and the feathery tips of the palm. The fronds are the real concern; the text halo will show as a faint edge."
+   ],
+   [
+    "'Halftone dots'",
+    "attention",
+    "Right idea, wrong name",
+    "These aren't halftones. They're 58 tiny loose specks, mostly palm tips and bits of the dashes. Reducing the choke still helps, but the message should say 'tiny specks' not 'halftone dots' when there aren't many."
+   ],
+   [
+    "Empty space around the art",
+    "attention",
+    "Agree",
+    "The file has a transparent margin. Crop it so the size entered is the art size."
+   ]
+  ],
+  "10x10": [
+   [
+    "155 DPI",
+    "fail",
+    "Agree",
+    "Good to about 5.2 inches wide."
+   ],
+   [
+    "Dashes beside CANCUN, MEXICO",
+    "attention",
+    "Borderline",
+    "The dashes are faint at the ends, so they break into short separate pieces about 1.3 pt thick. Probably fine once the soft edges are cleaned up."
+   ],
+   [
+    "Soft edges, off-white text",
+    "attention",
+    "Same as 4x4",
+    ""
+   ]
+  ],
+  "general": [
+   "Clean & Redraw would fix most of this in one go: hard edges, pure white text, more resolution."
+  ],
+  "question": "Reviewed: agreed. Off-white is now flagged, and a few dozen specks are worded as 'tiny specks'."
+ },
+ "9": {
+  "4x4": [
+   [
+    "'Large semi-transparent areas, 15%'",
+    "false",
+    "Mostly wrong",
+    "This is very fine black line art. 92% of those pixels sit within 2 px of solid black: they're the normal smoothed edges of thousands of fur strokes, not smoke or glow. The check should count soft areas away from the edges only, which would drop this under 1%."
+   ],
+   [
+    "Tiny loose specks (234)",
+    "attention",
+    "Agree",
+    "The dotted drip trails under the letters are separate dots about 0.4 pt at 4 inches. Black gets choked, so they'll likely drop out. Reduce the choke."
+   ],
+   [
+    "10 short separate strokes",
+    "attention",
+    "Agree",
+    "Loose fur flicks and broken drip ends, 0.7 to 1.8 pt and under a quarter inch long. Black is choked, so these are fair to flag."
+   ],
+   [
+    "Fine fur detail",
+    "note",
+    "OK by your rule",
+    "Very thin black strokes, but they're all attached to the dog, so they hold."
+   ]
+  ],
+  "10x10": [
+   [
+    "196 DPI",
+    "fail",
+    "Agree",
+    "Good to about 5.1 inches wide."
+   ],
+   [
+    "Semi-transparent flag",
+    "false",
+    "Same as 4x4",
+    ""
+   ],
+   [
+    "15 short separate strokes",
+    "attention",
+    "Agree",
+    "Same loose flicks and drip ends, still small."
+   ],
+   [
+    "Tiny specks",
+    "attention",
+    "Agree",
+    "Still 0.7 pt at 10 inches."
+   ]
+  ],
+  "general": [
+   "The art is all black. On a black garment it disappears, but that's a garment choice, not a print problem.",
+   "Distress holes in the lettering are fine by your rule (holes under 1 pt are acceptable)."
+  ],
+  "question": "Agree the semi-transparent flag here is wrong, and that it should only count soft areas away from normal edges? (MacDonald would still get its soft-edge flag.)"
+ }
+}

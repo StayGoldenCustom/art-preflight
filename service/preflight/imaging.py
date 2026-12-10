@@ -295,6 +295,54 @@ def split_white(rgba: np.ndarray, min_channel: int = 235):
     return white_a, colour_a
 
 
+def isolated_thin(rgba: np.ndarray, dpi: float, white_thr_in: float, colour_thr_in: float,
+                  max_dpi: float = 400.0, white_share: float = 0.8, hold_span_in: float = 0.5):
+    """DTF: find separate pieces of art that are thin all the way through.
+
+    Width is measured across every colour that touches (a black outline on a yellow fill
+    counts as one piece), and a thin part attached to a thicker shape is fine because the
+    thick part holds it down (Matt, 2026-12-10). A piece is white if most of it is white.
+    A thin piece at least hold_span_in across has enough to hold on (Waaywood table at 10").
+    Returns (mask or None, list of (is_white, width_in), coloured dot widths in inches).
+    Dots are coloured specks too small to count as lines: halftone dots.
+    """
+    factor = min(1.0, max_dpi / dpi)
+    small = resample_rgba(rgba, int(max(rgba.shape[:2]) * factor)) if factor < 1 else rgba
+    work_dpi = dpi * small.shape[1] / rgba.shape[1]
+    mask = small[..., 3] > 127
+    if not mask.any():
+        return None, [], []
+    white = small[..., :3].min(axis=2) >= 253           # pure #FFFFFF only; anything else gets choked
+    dist = ndi.distance_transform_edt(mask)
+    labels, n = ndi.label(mask, structure=np.ones((3, 3)))
+    idx = np.arange(1, n + 1)
+    widths = 2.0 * ndi.maximum(dist, labels, idx) / work_dpi
+    wshare = ndi.mean(white, labels, idx)
+    objs = ndi.find_objects(labels)
+    keep, found, dots = [], [], []
+    for i, sl in enumerate(objs):
+        if sl is None:
+            continue
+        is_white = wshare[i] >= white_share
+        thr = white_thr_in if is_white else colour_thr_in
+        span_in = np.hypot(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) / work_dpi
+        if widths[i] >= thr:
+            continue
+        if span_in < 3 * thr:                            # specks and dots, not lines
+            if not is_white:
+                dots.append(float(widths[i]))
+        elif span_in < hold_span_in:
+            keep.append(i + 1)
+            found.append((bool(is_white), float(widths[i])))
+    if not keep:
+        return None, [], dots
+    m = ndi.binary_dilation(np.isin(labels, keep), iterations=max(2, int(colour_thr_in * work_dpi)))
+    if m.shape != rgba.shape[:2]:
+        m = np.asarray(Image.fromarray(m.astype(np.uint8) * 255).resize(
+            (rgba.shape[1], rgba.shape[0]), Image.NEAREST)) > 0
+    return m, found, dots
+
+
 # ------------------------------------------------------- semi-transparency
 def soft_alpha(alpha: np.ndarray, dpi: float, edge_tol_px_300: float, band=(10, 245)):
     """Split semi-transparent pixels into normal anti-aliased edges and soft areas.
@@ -303,9 +351,13 @@ def soft_alpha(alpha: np.ndarray, dpi: float, edge_tol_px_300: float, band=(10, 
     fade from opaque to clear around it is wider than the edge tolerance.
     Returns (soft mask at input resolution, soft % of art area, any soft pixels).
     """
-    factor = 300.0 / dpi
+    # Measure at the file's own resolution. Shrinking fine line art to 300 DPI first blurs thin
+    # strokes into semi-transparent grey and reads normal edges as soft (Gonna Have To Bleed).
+    factor = min(1.0, 5000.0 / max(alpha.shape))
     a = resample_alpha(alpha, factor) if factor < 1 else alpha
-    tol = edge_tol_px_300 * (dpi / 300.0 if factor >= 1 else 1.0)
+    # Normal anti-aliasing is 1 to 2 of the file's own pixels at any print size; low resolution
+    # is the resolution check's job, so the tolerance isn't scaled by DPI.
+    tol = edge_tol_px_300 * max(factor, 0.5)
     lo, hi = band
     # Art is cropped tight, so everything past the image edge is clear. Pad with
     # clear pixels so edge pixels measure their fade correctly.
@@ -324,6 +376,28 @@ def soft_alpha(alpha: np.ndarray, dpi: float, edge_tol_px_300: float, band=(10, 
         soft = np.asarray(Image.fromarray(soft.astype(np.uint8) * 255).resize(
             (alpha.shape[1], alpha.shape[0]), Image.NEAREST)) > 0
     return (soft if soft.any() else None), float(pct)
+
+
+def soft_beyond_edges(alpha: np.ndarray, edge_px: float = 2.0, band=(10, 245), max_side: int = 5000):
+    """Semi-transparent pixels more than edge_px of the file's own pixels away from solid art.
+    Normal anti-aliasing (1 to 2 px) is ignored at any print size; what's left is real
+    softness: glows, feathered edges, smoke, wispy tips. Returns (mask or None, % of art)."""
+    factor = min(1.0, max_side / max(alpha.shape))
+    a = resample_alpha(alpha, factor) if factor < 1 else alpha
+    lo, hi = band
+    art = a > lo
+    semi = art & (a < hi)
+    if not semi.any():
+        return None, 0.0
+    d = ndi.distance_transform_edt(a < hi)            # distance to the nearest solid pixel
+    soft = semi & (d > edge_px * max(factor, 0.5))
+    pct = 100.0 * soft.sum() / max(1, art.sum())
+    if not soft.any():
+        return None, 0.0
+    if factor < 1:
+        soft = np.asarray(Image.fromarray(soft.astype(np.uint8) * 255).resize(
+            (alpha.shape[1], alpha.shape[0]), Image.NEAREST)) > 0
+    return soft, float(pct)
 
 
 # -------------------------------------------------------------------- gamut
@@ -369,7 +443,11 @@ def out_of_gamut(rgba: np.ndarray, delta_e_max: float):
     lab2 = rgb2lab(np.asarray(back) / 255.0)
     de = deltaE_ciede2000(lab1, lab2)
     opaque = small[..., 3] > 128
-    oog = (de > delta_e_max) & opaque
+    # Blacks and greys print fine on DTF even when the generic profile can't match RGB's
+    # deepest black, so neutrals are never flagged (Matt, 2026-12-10).
+    neutral = np.hypot(lab1[..., 1], lab1[..., 2]) < 12
+    very_dark = lab1[..., 0] < 25                     # deep navy, dark olive shadows: still print dark
+    oog = (de > delta_e_max) & opaque & ~neutral & ~very_dark
     pct = 100.0 * oog.sum() / max(1, opaque.sum())
     if oog.any():
         oog = np.asarray(Image.fromarray(oog.astype(np.uint8) * 255).resize(

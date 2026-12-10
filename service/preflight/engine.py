@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import re
 import io
 import json
 import os
@@ -37,7 +38,7 @@ LABELS = {
     "embedded_raster": "Placed images", "max_colours": "Colour count", "gradients": "Gradients",
     "live_text": "Fonts outlined", "min_resolution": "Resolution", "has_background": "Background",
     "edge_semi_transparency": "Soft edges", "large_semi_transparent_area": "Semi-transparent areas",
-    "out_of_gamut": "Colours outside CMYK", "fine_detail": "Fine detail", "heat_box": "Large solid areas",
+    "out_of_gamut": "Colours outside CMYK", "fine_detail": "Fine detail", "heat_box": "Large solid areas", "name_colour": "File name vs. artwork", "halftone_dots": "Halftone dots and specks", "off_white": "Off-white",
     "photo_detail": "Photo-realistic detail", "min_text_height": "Text size", "min_line_width": "Line width",
     "dense_large_area": "Large dense areas", "fake_transparency": "Fake transparent background",
     "shading": "Shading and gradients",
@@ -386,6 +387,7 @@ def run_preflight(data: bytes, file_name: str, method: str, size_preset: str,
         return base
 
     art.size_preset = size_preset
+    art.file_name = file_name
     base["file"].update(type=art.file_type, kind=art.kind)
     if art.kind == "raster":
         base["file"]["px"] = [int(art.rgba.shape[1]), int(art.rgba.shape[0])]
@@ -604,7 +606,11 @@ def _dtf(art: Art, checks: Checks, preview):
             checks.fail_or("has_background", True, _bg_text(art))
         elif not art.background:
             bg = imaging.background_check(art.rgba)
-            checks.fail_or("has_background", bg["has_background"], f"Detected: {bg['kind']}.", "Transparent background.")
+            if bg["kind"] == "full rectangle (photo or texture)":
+                # A full photo prints as a rectangle, and that's acceptable (Matt, 2026-12-10).
+                checks.add("has_background", "pass", "Full photo: it prints as a rectangle, edge to edge.")
+            else:
+                checks.fail_or("has_background", bg["has_background"], f"Detected: {bg['kind']}.", "Transparent background.")
     else:
         imgs = [i for i in art.scan.images if i["px_w"] and i["placed_w_pt"]]
         if imgs:
@@ -622,9 +628,18 @@ def _dtf(art: Art, checks: Checks, preview):
 
     edge = r("edge_semi_transparency")
     large = r("large_semi_transparent_area")
+    sc = art.scan
+    raster_in_vector = bool(sc and (getattr(sc, "images", None) or getattr(sc, "transparency", None)
+                                    or getattr(sc, "gradients", None)))
+    if art.kind == "vector" and not raster_in_vector:
+        # Pure vector edges are hard; any softness is our own rendering (Matt, 2026-12-10).
+        checks.add("large_semi_transparent_area", "pass", "Vector art with no images, transparency or gradients.")
+        checks.add("edge_semi_transparency", "pass", "Vector edges are hard.")
+        _dtf_rest(art, checks, preview)
+        return
+
     alpha = art.alpha_hard if art.alpha_hard is not None else art.rgba[..., 3]
-    soft, pct = imaging.soft_alpha(alpha, art.dpi, edge["max_edge_width_px_at_300dpi"],
-                                   tuple(large["alpha_band"]))
+    soft, pct = imaging.soft_beyond_edges(alpha, edge["max_edge_width_px_at_300dpi"], tuple(large["alpha_band"]))
     ov = imaging.mask_overlay(soft, preview.size) if soft is not None else None
     if pct > large["max_area_pct_of_art"]:
         checks.add("large_semi_transparent_area", large["on_fail"],
@@ -636,6 +651,11 @@ def _dtf(art: Art, checks: Checks, preview):
         checks.fail_or("edge_semi_transparency", has_soft_edges, f"About {pct:.1f}% of the art.",
                        "Edges are clean.", overlay=ov if has_soft_edges else None)
 
+    _dtf_rest(art, checks, preview)
+
+
+def _dtf_rest(art: Art, checks: Checks, preview):
+    r = checks.rule
     g = r("out_of_gamut")
     oog, opct, profile = imaging.out_of_gamut(art.rgba, g["delta_e_max"])
     if profile is None:
@@ -649,8 +669,23 @@ def _dtf(art: Art, checks: Checks, preview):
     if art.kind == "vector":
         _vector_structure(art, checks, preview, "clipping_masks")
         _vector_structure(art, checks, preview, "pattern_fills")
-    if r("heat_box").get("max_solid_area_pct") is None:
-        checks.add("heat_box", "not_checked", "Threshold not set yet.")
+    ow = r("off_white")
+    if ow:
+        a = art.rgba
+        opaque = a[..., 3] > 250
+        mn = a[..., :3].min(axis=2)
+        light = opaque & (mn >= ow["near_white_min"])
+        pure = light & (mn >= 253)
+        if opaque.any() and light.sum() / opaque.sum() >= ow["min_area_pct"] / 100 and pure.sum() < 0.5 * light.sum():
+            c = np.median(a[light & ~pure][:, :3], axis=0).astype(int)
+            checks.add("off_white", ow["on_fail"], ow["message"].format(hex="#%02X%02X%02X" % tuple(c)))
+        else:
+            checks.add("off_white", "pass", "No off-white areas.")
+    nm = r("name_colour")
+    if nm:
+        words = set(re.findall(r"[a-z]+", Path(getattr(art, "file_name", "") or "").stem.lower()))
+        if "white" in words and not imaging.all_white(art.rgba):
+            checks.add("name_colour", nm["on_fail"], nm["message_white"])
 
 
 def _dtf_thin_lines(art: Art, checks: Checks, preview):
@@ -660,20 +695,26 @@ def _dtf_thin_lines(art: Art, checks: Checks, preview):
     if w_pt is None or c_pt is None:
         checks.add("fine_detail", "not_checked", "Thresholds not set yet.")
         return
-    white_a, colour_a = imaging.split_white(art.rgba)
-    found, masks = [], []
-    for alpha, thr, msg in ((colour_a, c_pt, fd["message_colour"]), (white_a, w_pt, fd["message_white"])):
-        mask, w_in = imaging.thin_features(alpha, art.dpi, thr / 72)
-        if w_in is not None:
-            found.append(f"{msg} Thinnest found: {w_in * 72:.1f} pt (limit {thr:g} pt).")
-            masks.append(mask)
+    mask, found, dots = imaging.isolated_thin(art.rgba, art.dpi, w_pt / 72, c_pt / 72,
+                                              hold_span_in=fd.get("hold_span_in", 0.5))
+    hd = checks.rule("halftone_dots")
+    if hd:
+        med = float(np.median(dots)) * 72 if dots else None
+        if len(dots) >= hd["min_dots"] and med < hd["max_median_pt"]:
+            msg = hd["message"] if len(dots) >= hd.get("halftone_min_dots", 500) else hd["message_specks"]
+            checks.add("halftone_dots", hd["on_fail"], f"{msg} {len(dots)} found, typically {med:.1f} pt.")
+        else:
+            checks.add("halftone_dots", "pass", "No tiny halftone dots." if not dots else
+                       f"Dots are typically {med:.1f} pt, big enough to hold.")
     if not found:
-        checks.add("fine_detail", "pass", f"White lines at least {w_pt:g} pt and coloured lines at least {c_pt:g} pt.")
+        checks.add("fine_detail", "pass", f"No separate white pieces under {w_pt:g} pt or coloured pieces under {c_pt:g} pt.")
         return
-    union = masks[0]
-    for m in masks[1:]:
-        union = union | m
-    checks.add("fine_detail", fd["on_fail"], " ".join(found), overlay=imaging.mask_overlay(union, preview.size))
+    msgs = []
+    for is_white, thr, msg in ((False, c_pt, fd["message_colour"]), (True, w_pt, fd["message_white"])):
+        ws = [w for wh, w in found if wh == is_white]
+        if ws:
+            msgs.append(f"{msg} Thinnest found: {min(ws) * 72:.1f} pt (limit {thr:g} pt).")
+    checks.add("fine_detail", fd["on_fail"], " ".join(msgs), overlay=imaging.mask_overlay(mask, preview.size))
 
 
 # ------------------------------------------------------------ embroidery
