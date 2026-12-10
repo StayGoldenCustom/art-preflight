@@ -22,7 +22,7 @@ def test_white_line_at_1_5pt_passes():
 
 def test_coloured_line_at_1_5pt_needs_attention():
     c = _run((220, 30, 40), 6)
-    assert c["status"] == "attention" and "may not stick" in c["detail"]
+    assert c["status"] == "attention" and "may not stick" in c["detail"] and "choke" in c["detail"]
 
 
 def test_white_line_under_1pt_needs_attention():

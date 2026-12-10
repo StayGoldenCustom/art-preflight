@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "notes": "Thresholds marked status=confirmed came from Matt or Knowledge Hub SOPs. status=proposed are starting points to calibrate against the test set before go-live. Statuses: pass, attention, fail, cannot_check.",
   "accepted_files": {
     "vector": [
@@ -223,10 +223,10 @@
           "min_feature_pt_white_only": 1.0,
           "min_feature_pt_colour": 2.0,
           "on_fail": "attention",
-          "status": "proposed",
-          "note": "Matt 2026-12-10: white holds at 1 pt; any colour other than pure white gets flagged (may not stick). Colour limit of 2 pt is a starting point to confirm.",
+          "status": "confirmed",
+          "note": "Matt 2026-12-10: pure white holds at 1 pt; any other colour under 2 pt is flagged (may not stick; underbase choke may need adjusting, especially at left chest size).",
           "message_white": "White lines under 1 pt are too thin to print reliably.",
-          "message_colour": "Thin coloured lines or detail may not stick to the garment.",
+          "message_colour": "Thin coloured lines or detail may not stick to the garment. The underbase may need its choke adjusted, especially at left chest size.",
           "message": "Thin lines may not print or stick reliably."
         },
         {
