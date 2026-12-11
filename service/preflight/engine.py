@@ -299,8 +299,9 @@ def open_art(file_name: str, data: bytes, size: dict, target: dict | None = None
 
 # ----------------------------------------------------------------- helpers
 class Checks:
-    def __init__(self, method_rules: dict):
+    def __init__(self, method_rules: dict, common_customer: dict | None = None):
         self.rules = {c["id"]: c for c in method_rules["checks"]}
+        self.common_customer = common_customer or {}
         self.items: list[dict] = []
         self.overlays: dict[str, Image.Image] = {}
         self.overlay_status: dict[str, str] = {}
@@ -308,13 +309,19 @@ class Checks:
     def rule(self, cid):
         return self.rules.get(cid, {})
 
-    def add(self, cid, status, detail="", fix=None, overlay=None):
+    def add(self, cid, status, detail="", fix=None, overlay=None, customer=None):
+        """customer: wording the Account Executive can pass on. Defaults to the rule's "customer"
+        (or customer_common for checks shared by every method); shown after the detail in quotes."""
         item = {"id": cid, "label": LABELS.get(cid, cid), "status": status, "detail": detail}
         r = self.rule(cid)
         if status in ("fail", "attention"):
             fix = fix or r.get("fix")
             if fix:
                 item["fix"] = fix
+            note = customer or r.get("customer") or self.common_customer.get(cid)
+            if isinstance(note, str) and note:
+                item["customer"] = note
+                item["detail"] = f'{detail} For the customer: "{note}"'.strip()
         if overlay is not None and status in imaging.STATUS_COLOURS:
             name = f"overlay_{cid}"
             self.overlays[name] = imaging.tint(overlay, status)
@@ -406,7 +413,7 @@ def run_preflight(data: bytes, file_name: str, method: str, size_preset: str,
     }[art.size_basis]}
 
     preview = imaging.preview_image(art.rgba)
-    checks = Checks(mrules)
+    checks = Checks(mrules, rules.get("customer_common"))
 
     # ---- common
     if art.pages > 1:
@@ -414,7 +421,7 @@ def run_preflight(data: bytes, file_name: str, method: str, size_preset: str,
                    f"File has {art.pages} artboards or pages. Only the first was checked.")
     crop_rule = rules["scaling"]["art_vs_artboard"]
     if art.loose_crop:
-        checks.add("loose_crop", crop_rule["on_fail"], crop_rule["message"])
+        checks.add("loose_crop", crop_rule["on_fail"], crop_rule["message"], customer=crop_rule.get("customer"))
     else:
         checks.add("loose_crop", "pass", "Artwork fills its artboard.")
 
@@ -486,7 +493,7 @@ def apply_review(result: dict, review: dict, rules: dict | None = None, reviewer
     if mrules is None or not ctx:
         raise ValueError("That doesn't look like a preflight result from this service.")
     review = vision.validate(review)
-    checks = Checks(mrules)
+    checks = Checks(mrules, rules.get("customer_common"))
     checks.items = [c for c in result.get("checks", []) if not c.get("from_review")]
     if result["method"] == "embroidery":
         _embroidery_vision(checks, review, ctx["final_size_in"][1], ctx.get("live_text_cap_in"),
@@ -665,7 +672,7 @@ def _screenprint(art: Art, checks: Checks, preview):
         # Big prints: lost detail in a busy design is unlikely to be noticed (Matt, 2026-12-11).
         checks.add("min_line_weight", "attention",
                    lw["message_isolated_large"].format(pct=_pct(stats["screen_isolated_pct"]))
-                   + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
+                   + f" Thinnest: {min_found:.2f} pt.", overlay=ov, customer=lw.get("customer_isolated_large"))
     elif thin_strokes or stats.get("screen_isolated_pct", 0) >= lw.get("isolated_fail_pct", 1.0):
         # Stroked lines, or thin pieces standing on their own, won't hold on the screen.
         thinnest = min([w for w, _ in thin_strokes] + ([stats["isolated_min_in"] * 72] if stats.get("isolated_min_in") else []),
@@ -675,10 +682,11 @@ def _screenprint(art: Art, checks: Checks, preview):
         msg = lw["message_isolated"].format(pct=_pct(iso_pct))
         if att_pct >= lw.get("specks_max_pct", 0):
             msg += " " + lw["message_attached"].format(pct=_pct(att_pct))
-        checks.add("min_line_weight", "attention", msg + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
+        checks.add("min_line_weight", "attention", msg + f" Thinnest: {min_found:.2f} pt.", overlay=ov,
+                   customer=lw.get("customer_isolated"))
     elif att_pct >= lw.get("specks_max_pct", 0):
         checks.add("min_line_weight", "attention", lw["message_attached"].format(pct=_pct(att_pct))
-                   + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
+                   + f" Thinnest: {min_found:.2f} pt.", overlay=ov, customer=lw.get("customer_attached"))
     else:
         checks.add("min_line_weight", "pass", lw["message_specks"].format(pct=_pct(iso_pct + att_pct))
                    + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
@@ -814,7 +822,7 @@ def _dtf_rest(art: Art, checks: Checks, preview):
     if nm:
         words = set(re.findall(r"[a-z]+", Path(getattr(art, "file_name", "") or "").stem.lower()))
         if "white" in words and not imaging.all_white(art.rgba):
-            checks.add("name_colour", nm["on_fail"], nm["message_white"])
+            checks.add("name_colour", nm["on_fail"], nm["message_white"], customer=nm.get("customer_white"))
 
 
 def _dtf_thin_lines(art: Art, checks: Checks, preview):
@@ -830,20 +838,25 @@ def _dtf_thin_lines(art: Art, checks: Checks, preview):
     if hd:
         med = float(np.median(dots)) * 72 if dots else None
         if len(dots) >= hd["min_dots"] and med < hd["max_median_pt"]:
-            msg = hd["message"] if len(dots) >= hd.get("halftone_min_dots", 500) else hd["message_specks"]
-            checks.add("halftone_dots", hd["on_fail"], f"{msg} {len(dots)} found, typically {med:.1f} pt.")
+            specks = len(dots) < hd.get("halftone_min_dots", 500)
+            msg = hd["message_specks"] if specks else hd["message"]
+            checks.add("halftone_dots", hd["on_fail"], f"{msg} {len(dots)} found, typically {med:.1f} pt.",
+                       customer=hd.get("customer_specks") if specks else None)
         else:
             checks.add("halftone_dots", "pass", "No tiny halftone dots." if not dots else
                        f"Dots are typically {med:.1f} pt, big enough to hold.")
     if not found:
         checks.add("fine_detail", "pass", f"No separate white pieces under {w_pt:g} pt or coloured pieces under {c_pt:g} pt.")
         return
-    msgs = []
-    for is_white, thr, msg in ((False, c_pt, fd["message_colour"]), (True, w_pt, fd["message_white"])):
+    msgs, notes = [], []
+    for is_white, thr, msg, note in ((False, c_pt, fd["message_colour"], fd.get("customer_colour")),
+                                     (True, w_pt, fd["message_white"], fd.get("customer_white"))):
         ws = [w for wh, w in found if wh == is_white]
         if ws:
             msgs.append(f"{msg} Thinnest found: {min(ws) * 72:.1f} pt (limit {thr:g} pt).")
-    checks.add("fine_detail", fd["on_fail"], " ".join(msgs), overlay=imaging.mask_overlay(mask, preview.size))
+            notes.append(note or "")
+    checks.add("fine_detail", fd["on_fail"], " ".join(msgs), overlay=imaging.mask_overlay(mask, preview.size),
+               customer=" ".join(n for n in notes if n) or None)
 
 
 # ------------------------------------------------------------ embroidery

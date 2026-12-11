@@ -1,5 +1,5 @@
 {
-  "version": "0.8.0",
+  "version": "0.9.0",
   "notes": "Thresholds marked status=confirmed came from Matt or Knowledge Hub SOPs. status=proposed are starting points to calibrate against the test set before go-live. Statuses: pass, attention, fail, cannot_check.",
   "accepted_files": {
     "vector": [
@@ -84,7 +84,8 @@
       "id": "loose_crop",
       "on_fail": "attention",
       "status": "confirmed",
-      "message": "Artwork has empty space around it. Crop tight so the print size is the art size."
+      "message": "Artwork has empty space around it. Crop tight so the print size is the art size.",
+      "customer": "Nothing needed from you. There's extra empty space around the artwork, and we'll trim it so the print comes out at the size you expect."
     }
   },
   "methods": {
@@ -96,7 +97,8 @@
           "on_fail": "fail",
           "status": "confirmed",
           "fix": "vectorize",
-          "message": "Screen print needs vector art."
+          "message": "Screen print needs vector art.",
+          "customer": "Screen printing needs vector artwork (AI, EPS, PDF or SVG). If you don't have one, we can redraw the design for you."
         },
         {
           "id": "vectorize_source",
@@ -105,7 +107,8 @@
           "status": "confirmed",
           "fix": "clean_redraw",
           "message": "The image is small for its print size ({dpi} DPI at {width} wide), so Vectorize will be guessing at the edges and fine texture. Clean & Redraw will likely give a better result.",
-          "note": "Raster sent for screen print under min_dpi at print size. Matt, 2026-12-11."
+          "note": "Raster sent for screen print under min_dpi at print size. Matt, 2026-12-11.",
+          "customer": "The image is fairly small for this print size. If you have a larger file or the original vector, please send it. Otherwise we'll redraw it so the edges print clean."
         },
         {
           "id": "min_line_weight",
@@ -121,7 +124,11 @@
           "isolated_fail_pct": 1.0,
           "message_isolated": "Some fine detail under 1 pt stands on its own ({pct} of the art). It may fill in or drop out in places, but the design will still print.",
           "large_print_in": 6.0,
-          "message_isolated_large": "Fine detail under 1 pt stands on its own ({pct} of one screen). Some detail will be lost, but at this size in a busy print it's unlikely to be noticed."
+          "message_isolated_large": "Fine detail under 1 pt stands on its own ({pct} of one screen). Some detail will be lost, but at this size in a busy print it's unlikely to be noticed.",
+          "customer": "Some lines are too thin to print at this size. Thickening them slightly or printing the design a bit larger will fix it.",
+          "customer_isolated": "Some of the finest detail is very thin and may soften or drop out in places. The design will still print well overall.",
+          "customer_attached": "A few very fine details will print a little softer than they look on screen. The design will still print well.",
+          "customer_isolated_large": "Some very fine detail may soften in places, but at this size it's unlikely to be noticed."
         },
         {
           "id": "halftone_dots",
@@ -130,7 +137,8 @@
           "on_fail": "attention",
           "status": "confirmed",
           "message": "Tiny dots in the texture ({n} dots, median {median} across) may drop out or fill in. Check the mesh for this print.",
-          "note": "Separate round pieces smaller than 1 pt across, counted per ink; the line weight check skips them. 500+ so a few loose specks (Cameron, Dog Pound: 100 to 200) don't trigger it; real textures (Halifax 8,000, Inn 1,200) do. Matt, 2026-12-11."
+          "note": "Separate round pieces smaller than 1 pt across, counted per ink; the line weight check skips them. 500+ so a few loose specks (Cameron, Dog Pound: 100 to 200) don't trigger it; real textures (Halifax 8,000, Inn 1,200) do. Matt, 2026-12-11.",
+          "customer": "The texture in this design uses very small dots, and some may soften or drop out when printed. The overall look will stay the same."
         },
         {
           "id": "trace_outlines",
@@ -138,21 +146,24 @@
           "on_fail": "attention",
           "status": "confirmed",
           "message": "Every shape has a hairline outline left over from tracing ({n} found, {colour}). Remove the strokes before separating. They aren't counted as a line weight problem or an ink colour.",
-          "note": "Strokes under max_pt at print size on a filled path. Matt, 2026-12-11."
+          "note": "Strokes under max_pt at print size on a filled path. Matt, 2026-12-11.",
+          "customer": "Nothing needed from you. There are leftover outlines in the file that we'll clean up before printing."
         },
         {
           "id": "no_transparency",
           "on_fail": "fail",
           "status": "confirmed",
           "measure": "fill/stroke opacity < 100%, object opacity, blend modes, soft masks",
-          "message": "Semi-transparent fills or strokes can't be separated into solid ink colours."
+          "message": "Semi-transparent fills or strokes can't be separated into solid ink colours.",
+          "customer": "Parts of the design are see-through or faded. Screen printing uses solid inks, so those areas need to become solid colour or a fine dot pattern. We can adjust it, or you can send an updated file."
         },
         {
           "id": "clipping_masks",
           "on_fail": "fail",
           "status": "confirmed",
           "fix": "png_then_vectorize",
-          "message": "Clipping masks must be applied (Pathfinder > Crop, or Expand) before screens are made."
+          "message": "Clipping masks must be applied (Pathfinder > Crop, or Expand) before screens are made.",
+          "customer": "Nothing needed from you. The file needs a small setup fix before production, and our art team will take care of it."
         },
         {
           "id": "pattern_fills",
@@ -160,14 +171,16 @@
           "status": "confirmed",
           "fix": "pattern_to_png_then_vectorize",
           "highlight": true,
-          "message": "Pattern fills don't work in our screen making software."
+          "message": "Pattern fills don't work in our screen making software.",
+          "customer": "Nothing needed from you. The file needs a small setup fix before production, and our art team will take care of it."
         },
         {
           "id": "embedded_raster",
           "on_fail": "fail",
           "status": "proposed",
           "fix": "vectorize",
-          "message": "A raster image is placed inside the vector file."
+          "message": "A raster image is placed inside the vector file.",
+          "customer": "Part of the design is a pixel image inside the vector file. Screen printing needs every part in vector (AI, EPS, PDF or SVG), so we'll need a vector version of that part or we can redraw it."
         },
         {
           "id": "max_colours",
@@ -176,25 +189,29 @@
           "status": "confirmed",
           "message": "More than 5 ink colours.",
           "counts_white": true,
-          "note": "Highlight white counts toward the 5. Underbase is out of scope and not counted."
+          "note": "Highlight white counts toward the 5. Underbase is out of scope and not counted.",
+          "customer": "This design has more ink colours than we can screen print in one design. We can simplify the colours, or DTF printing can reproduce full colour."
         },
         {
           "id": "gradients",
           "on_fail": "attention",
           "status": "confirmed",
-          "message": "Gradients will be printed as halftones. Halftones are allowed; confirm that's the intent."
+          "message": "Gradients will be printed as halftones. Halftones are allowed; confirm that's the intent.",
+          "customer": "The colour fades in this design will print as a fine dot pattern, which is normal for screen printing. Just confirm that's the look you're after."
         },
         {
           "id": "has_background",
           "on_fail": "attention",
           "status": "proposed",
-          "message": "Confirm the background is the garment colour and shouldn't print."
+          "message": "Confirm the background is the garment colour and shouldn't print.",
+          "customer": "Your artwork has a solid background. We'll treat it as the garment colour and won't print it, unless you'd like it printed."
         },
         {
           "id": "live_text",
           "on_fail": "attention",
           "status": "proposed",
-          "message": "Text isn't outlined. Outline fonts so they don't substitute."
+          "message": "Text isn't outlined. Outline fonts so they don't substitute.",
+          "customer": "Nothing needed from you. We'll convert the fonts in the file so the text prints exactly as designed."
         }
       ]
     },
@@ -215,14 +232,16 @@
           "status": "confirmed",
           "fix": "clean_redraw",
           "message": "Under 300 DPI at print size. Expect blur and a white haze at the edges.",
-          "note": "300 DPI is required for a pass on all raster art, photos included (Matt 2026-12-10)."
+          "note": "300 DPI is required for a pass on all raster art, photos included (Matt 2026-12-10).",
+          "customer": "The image is lower resolution than this print size needs, so it would print blurry. Can you send a larger file or the original vector artwork (AI, EPS, PDF or SVG)?"
         },
         {
           "id": "has_background",
           "on_fail": "fail",
           "status": "confirmed",
           "message": "Artwork has a background. DTF prints every pixel, including the background.",
-          "note": "A full photo (no transparency, edges not one solid colour) is acceptable and prints as a rectangle (Matt 2026-12-10, Milford House)."
+          "note": "A full photo (no transparency, edges not one solid colour) is acceptable and prints as a rectangle (Matt 2026-12-10, Milford House).",
+          "customer": "Your artwork has a background, and DTF prints everything in the file, background included. Can you send a version with a transparent background, or let us know if the background should print?"
         },
         {
           "id": "edge_semi_transparency",
@@ -230,7 +249,8 @@
           "on_fail": "attention",
           "status": "proposed",
           "message": "Soft edges wider than the allowed tolerance will show as a white line or haze.",
-          "note": "Vector files are only checked when they contain placed images, transparency or gradients (Matt 2026-12-10). Measured in the file's own pixels: semi-transparent pixels more than 2 px from solid art. Normal 1 to 2 px anti-aliasing is ignored at any size (DTF calibration 2026-12-10)."
+          "note": "Vector files are only checked when they contain placed images, transparency or gradients (Matt 2026-12-10). Measured in the file's own pixels: semi-transparent pixels more than 2 px from solid art. Normal 1 to 2 px anti-aliasing is ignored at any size (DTF calibration 2026-12-10).",
+          "customer": "The edges of the design are soft or faded, which can show as a thin light outline on the shirt. A version with crisp edges will give the cleanest result."
         },
         {
           "id": "large_semi_transparent_area",
@@ -244,7 +264,8 @@
           "highlight": true,
           "fix": "action_seps_halftone",
           "message": "Large semi-transparent areas (smoke, hair, glow) get a white underbase and print lighter than expected.",
-          "note": "Vector files are only checked when they contain placed images, transparency or gradients (Matt 2026-12-10)."
+          "note": "Vector files are only checked when they contain placed images, transparency or gradients (Matt 2026-12-10).",
+          "customer": "Soft see-through areas (like smoke, glow or shadows) won't blend into the shirt colour. They'll print more solid and lighter than they look on screen."
         },
         {
           "id": "out_of_gamut",
@@ -254,7 +275,8 @@
           "status": "confirmed",
           "highlight": true,
           "note": "Generic CMYK profile. Only big shifts are flagged (CIEDE2000 above 15). Neutral blacks and greys and very dark colours are never flagged. Raised from 10 after calibration: mint (Hooked On BJJ, OK per Matt), dark navy (Caseley) and dark olive (MacDonald) all shifted about 11.",
-          "message": "Some colours (neons, strong oranges, some blues) are outside CMYK and will print duller. Consider screen print for an exact match."
+          "message": "Some colours (neons, strong oranges, some blues) are outside CMYK and will print duller. Consider screen print for an exact match.",
+          "customer": "Some of the brightest colours (like neons or vivid oranges) will print a little duller than they look on screen. If an exact colour match matters, screen printing can get closer."
         },
         {
           "id": "fine_detail",
@@ -266,7 +288,9 @@
           "message_white": "White lines under 1 pt are too thin to print reliably.",
           "message_colour": "Thin pieces in a colour other than pure white may not stick to the garment. Anything that isn't #FFFFFF gets choked, so the underbase may need its choke adjusted, especially at left chest size.",
           "message": "Thin lines may not print or stick reliably.",
-          "hold_span_in": 0.5
+          "hold_span_in": 0.5,
+          "customer_white": "Some of the white lines are too thin to print reliably and may break up. Thickening them slightly will help.",
+          "customer_colour": "Some very thin details may not print cleanly or hold up as well in the wash."
         },
         {
           "id": "halftone_dots",
@@ -277,7 +301,9 @@
           "note": "Matt 2026-12-10 (Waaywood): tiny halftone dots get a warning to reduce the choke. Waaywood dots are about 0.4 pt at 4\" (flagged) and 1.0 pt at 10\" (not flagged). Under 500 dots it's worded as tiny specks, not halftone (Matt 2026-12-10, MacDonald).",
           "message": "Tiny halftone dots may disappear when the underbase is choked. Reduce the choke for this print.",
           "halftone_min_dots": 500,
-          "message_specks": "Tiny loose specks may disappear when the underbase is choked. Reduce the choke for this print."
+          "message_specks": "Tiny loose specks may disappear when the underbase is choked. Reduce the choke for this print.",
+          "customer": "The texture in this design uses very small dots, and some of the smallest may not print. The overall look will stay the same.",
+          "customer_specks": "There are a few tiny specks in the artwork that may not print. They won't change how the design looks."
         },
         {
           "id": "off_white",
@@ -286,7 +312,8 @@
           "on_fail": "attention",
           "status": "confirmed",
           "note": "Matt 2026-12-10 (MacDonald, text #FDFCF5): near-white that isn't #FFFFFF gets choked like any colour, so flag it.",
-          "message": "Light areas are off-white ({hex}), not pure white, so they'll be choked like a colour. Change them to #FFFFFF if they're meant to be white."
+          "message": "Light areas are off-white ({hex}), not pure white, so they'll be choked like a colour. Change them to #FFFFFF if they're meant to be white.",
+          "customer": "Some areas that look white are actually a very light grey or cream. Should those print as pure white?"
         },
         {
           "id": "clipping_masks",
@@ -294,7 +321,8 @@
           "status": "confirmed",
           "fix": "png_then_vectorize",
           "highlight": true,
-          "message": "Clipping masks must be applied (Pathfinder > Crop, or Expand) before printing."
+          "message": "Clipping masks must be applied (Pathfinder > Crop, or Expand) before printing.",
+          "customer": "Nothing needed from you. The file needs a small setup fix before production, and our art team will take care of it."
         },
         {
           "id": "pattern_fills",
@@ -302,14 +330,16 @@
           "status": "confirmed",
           "fix": "pattern_to_png",
           "highlight": true,
-          "message": "Pattern fills must be converted before printing."
+          "message": "Pattern fills must be converted before printing.",
+          "customer": "Nothing needed from you. The file needs a small setup fix before production, and our art team will take care of it."
         },
         {
           "id": "name_colour",
           "on_fail": "attention",
           "status": "confirmed",
           "note": "Matt 2026-12-10: a file name saying WHITE on art that isn't all white gets flagged, never failed. Names never cause a fail.",
-          "message_white": "The file name says white, but the artwork has other colours. Check this is the right version."
+          "message_white": "The file name says white, but the artwork has other colours. Check this is the right version.",
+          "customer_white": "Can you confirm this is the right version of the file? The name says white, but the artwork has other colours."
         }
       ]
     },
@@ -320,7 +350,8 @@
           "id": "gradients",
           "on_fail": "fail",
           "status": "confirmed",
-          "message": "Gradients don't stitch."
+          "message": "Gradients don't stitch.",
+          "customer": "Colour fades can't be stitched. Thread comes in solid colours, so the design needs flat colour for embroidery."
         },
         {
           "id": "has_background",
@@ -334,7 +365,8 @@
           "status": "confirmed",
           "fix": "png_then_vectorize",
           "highlight": true,
-          "message": "Clipping masks must be applied (Pathfinder > Crop, or Expand) before digitizing."
+          "message": "Clipping masks must be applied (Pathfinder > Crop, or Expand) before digitizing.",
+          "customer": "Nothing needed from you. The file needs a small setup fix before production, and our art team will take care of it."
         },
         {
           "id": "pattern_fills",
@@ -342,7 +374,8 @@
           "status": "confirmed",
           "fix": "pattern_to_png",
           "highlight": true,
-          "message": "Pattern fills must be converted before digitizing."
+          "message": "Pattern fills must be converted before digitizing.",
+          "customer": "Nothing needed from you. The file needs a small setup fix before production, and our art team will take care of it."
         },
         {
           "id": "min_resolution",
@@ -350,14 +383,16 @@
           "on_fail": "fail",
           "status": "confirmed",
           "source": "Matt, December 2026 review: small screenshots (36 to 195 DPI at 3.5\") make line, text and colour measurements unreliable; good raster job was 316 DPI | Matt, December 2026 review (Craft Menagerie)",
-          "message": "Low-resolution file. Ask the customer for a larger file or a vector. At this resolution thin lines, small text and colours can't be judged, and the digitizer has too little to work from."
+          "message": "Low-resolution file. Ask the customer for a larger file or a vector. At this resolution thin lines, small text and colours can't be judged, and the digitizer has too little to work from.",
+          "customer": "The file is too small for us to see the detail clearly. Can you send a larger file or the original vector artwork (AI, EPS, PDF or SVG)?"
         },
         {
           "id": "mixed_background",
           "on_fail": "attention",
           "status": "proposed",
           "source": "Matt, December 2026 review: gradient sunburst behind a badge, screenshot clutter",
-          "message": "The art sits on a background that isn't one solid colour (a gradient, photo, pattern or screenshot edge). Ask for the logo on its own, or tell the digitizer which part to stitch."
+          "message": "The art sits on a background that isn't one solid colour (a gradient, photo, pattern or screenshot edge). Ask for the logo on its own, or tell the digitizer which part to stitch.",
+          "customer": "The logo sits on a busy background. Can you send the logo on its own, or let us know which part you'd like stitched?"
         },
         {
           "id": "aspect_ratio",
@@ -370,7 +405,8 @@
           "status": "proposed",
           "source": "Matt, December 2026 review (Cyberbaby banner at left chest)",
           "message": "Long, narrow logo, so everything in it gets small. Suggest a larger placement, or ask the customer for a stacked version.",
-          "measure": "long side / short side >= 2.5 and short side < 1.5 in, raised only when text or fine detail is too small (visual review); not for hats"
+          "measure": "long side / short side >= 2.5 and short side < 1.5 in, raised only when text or fine detail is too small (visual review); not for hats",
+          "customer": "Because the logo is long and narrow, its details will be quite small when stitched. A larger placement or a stacked version of the logo would stitch more clearly."
         },
         {
           "id": "shading",
@@ -379,7 +415,8 @@
           "status": "proposed",
           "measure": "distinct shades covering 95% of solid areas (16 levels per channel)",
           "source": "Calibrated December 2026: 12 good sew-outs used 1 to 6 shades; Blasting Shop mockup (shading, glows) used 17",
-          "message": "Smooth shading, glows, gradients or photo detail found. Embroidery needs flat areas of colour."
+          "message": "Smooth shading, glows, gradients or photo detail found. Embroidery needs flat areas of colour.",
+          "customer": "Embroidery uses solid thread colours, so the shading and soft blends in this design will be simplified into flat areas of colour."
         },
         {
           "id": "texture",
@@ -388,14 +425,16 @@
           "status": "proposed",
           "measure": "share of solid art more than 40 (RGB sum) from its 8 main colours, at up to 200 dpi",
           "source": "Calibrated December 2026: 12 good sew-out files 0 to 13%; Blasting Shop 37%, refined patch mockup 28%, HMCS patch 52%",
-          "message": "Stitch texture, shading or photo detail found. The digitizer will need to simplify it into flat areas of colour."
+          "message": "Stitch texture, shading or photo detail found. The digitizer will need to simplify it into flat areas of colour.",
+          "customer": "The textured areas in this design will be simplified into solid areas of colour when stitched."
         },
         {
           "id": "photo_detail",
           "on_fail": "fail",
           "status": "confirmed",
           "measure": "Claude vision",
-          "message": "Photo-realistic detail can't be reproduced in thread."
+          "message": "Photo-realistic detail can't be reproduced in thread.",
+          "customer": "Photo-style detail can't be reproduced in thread. DTF printing would capture this design much better."
         },
         {
           "id": "hatching",
@@ -403,7 +442,8 @@
           "status": "confirmed",
           "measure": "visual review",
           "source": "Matt, December 2026 review (Spaceballer): hatched art is a fail; say detail will need to be reduced",
-          "message": "Hatched or engraving-style shading found. Detail will need to be reduced: fine parallel and cross-hatched lines fill in when stitched, so the digitizer redraws them as a few bold lines or flat areas."
+          "message": "Hatched or engraving-style shading found. Detail will need to be reduced: fine parallel and cross-hatched lines fill in when stitched, so the digitizer redraws them as a few bold lines or flat areas.",
+          "customer": "Fine shading lines fill in when stitched, so those areas will be redrawn with fewer, bolder lines."
         },
         {
           "id": "distressed",
@@ -411,7 +451,8 @@
           "status": "confirmed",
           "measure": "visual review",
           "source": "Matt | Matt, December 2026 review (Craft Menagerie)",
-          "message": "Distressed or worn texture found. Thread can't show the wear, so ask the customer for a clean version of the lettering or art."
+          "message": "Distressed or worn texture found. Thread can't show the wear, so ask the customer for a clean version of the lettering or art.",
+          "customer": "The worn or distressed texture can't be shown in thread. Do you have a clean version of the logo?"
         },
         {
           "id": "photo_of_object",
@@ -419,7 +460,8 @@
           "status": "confirmed",
           "measure": "visual review",
           "source": "Matt, December 2026 review (Blue Claw)",
-          "message": "This looks like a photo of a sign, shirt or other item, not the artwork file. Ask the customer for the original logo file."
+          "message": "This looks like a photo of a sign, shirt or other item, not the artwork file. Ask the customer for the original logo file.",
+          "customer": "This looks like a photo of the logo rather than the original artwork. Can you send the original logo file (AI, EPS, PDF, SVG or a high-resolution PNG)?"
         },
         {
           "id": "contact_details",
@@ -427,7 +469,8 @@
           "status": "confirmed",
           "measure": "visual review",
           "source": "Matt, December 2026 review (Cyberbaby)",
-          "message": "Address, phone, website or email found. Remove contact details for embroidery: they're too small to stitch."
+          "message": "Address, phone, website or email found. Remove contact details for embroidery: they're too small to stitch.",
+          "customer": "The address, phone number or website is too small to stitch clearly, so we'd recommend leaving it out of the embroidery."
         },
         {
           "id": "photo_of_people",
@@ -435,14 +478,16 @@
           "status": "confirmed",
           "measure": "visual review",
           "source": "Matt, December 2026 review (three headshots): can't be done",
-          "message": "Photos of people can't be embroidered. Faces need smooth skin tones and tiny features that thread can't reproduce. Suggest a different decoration method, such as DTF."
+          "message": "Photos of people can't be embroidered. Faces need smooth skin tones and tiny features that thread can't reproduce. Suggest a different decoration method, such as DTF.",
+          "customer": "Photos of people can't be embroidered, because thread can't capture faces and skin tones. DTF printing would reproduce the photo well."
         },
         {
           "id": "max_colours",
           "max": 8,
           "on_fail": "fail",
           "status": "confirmed",
-          "message": "More than 6 colours plus black and white."
+          "message": "More than 6 colours plus black and white.",
+          "customer": "This design has more colours than we can stitch in one logo, so the number of thread colours will need to be reduced."
         },
         {
           "id": "min_text_height",
@@ -450,7 +495,8 @@
           "on_fail": "fail",
           "status": "confirmed",
           "source": "Embroidery 101 | Matt, December 2026 review (Craft Menagerie)",
-          "message": "Text under 0.25\" tall won't read when stitched. Make it bigger or remove it. Hats often need bigger."
+          "message": "Text under 0.25\" tall won't read when stitched. Make it bigger or remove it. Hats often need bigger.",
+          "customer": "Some of the text is too small to stitch clearly. We'd suggest making it bigger or leaving it out."
         },
         {
           "id": "min_line_width",
@@ -458,7 +504,8 @@
           "attention_below_mm": 1.0,
           "status": "confirmed",
           "source": "Calibrated December 2026 on 11 sew-outs: digitizers' narrowest satin was 1.0 to 1.3 mm; art lines of 0.6 to 0.9 mm were thickened and sewed fine | Matt, December 2026 review (Craft Menagerie)",
-          "message": "Lines under 1 mm will be stitched as a running stitch or thickened to about 1 mm by the digitizer. Usually doable, but hairline details may be simplified."
+          "message": "Lines under 1 mm will be stitched as a running stitch or thickened to about 1 mm by the digitizer. Usually doable, but hairline details may be simplified.",
+          "customer": "Some lines are very fine, so they'll be stitched slightly thicker or simplified. The logo will still look right."
         },
         {
           "id": "fine_detail",
@@ -469,7 +516,8 @@
           "highlight": true,
           "message": "Small shapes, tight spacing and textures fill in or merge. The digitizer will simplify these areas, so let the customer know to expect a simpler version of the detail.",
           "open_question": "Calibrate from Matt's artwork + DST pairs.",
-          "source": "Matt, December 2026 (Long Beach seal): simplify detailed centres rather than refuse"
+          "source": "Matt, December 2026 (Long Beach seal): simplify detailed centres rather than refuse",
+          "customer": "Small details and tight spacing will be simplified a little when stitched, so expect a slightly cleaner version of the finest detail."
         }
       ]
     }
@@ -508,5 +556,10 @@
       "manual": true,
       "sop": "action-seps-dtx"
     }
+  },
+  "customer_common": {
+    "note": "Wording an Account Executive can pass on to the customer. The engine adds it to fail and attention results as: For the customer: \"...\"",
+    "multi_artboard": "Your file has more than one page or artboard. Can you confirm which one you'd like printed?",
+    "fake_transparency": "The background in this file is a picture of the grey and white checkerboard, not a real see-through background, so it would print. Can you send a PNG with a transparent background, or a vector file (AI, EPS, PDF or SVG)?"
   }
 }

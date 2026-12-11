@@ -97,3 +97,23 @@ def test_small_raster_flags_vectorize_source():
     st = {c["id"]: c for c in r["checks"]}
     assert st["is_vector"]["status"] == "fail"
     assert st["vectorize_source"]["status"] == "attention" and "Clean & Redraw" in st["vectorize_source"]["detail"]
+
+
+def test_flagged_checks_carry_customer_wording():
+    """Every fail or attention result ends with a quote the Account Executive can pass on (Matt, 2026-12-11)."""
+    import json, pathlib
+    rules = json.loads((pathlib.Path(__file__).parents[2] / "preflight-rules.json").read_text(encoding="utf-8"))
+    for m, mr in rules["methods"].items():
+        for c in mr["checks"]:
+            if c.get("on_fail") in ("fail", "attention") and c["id"] not in ("has_background",) or \
+               (c["id"] == "has_background" and m != "embroidery"):
+                keys = [k for k in c if k.startswith("customer")]
+                assert keys, f"{m}/{c['id']} has no customer wording"
+                for k in keys:
+                    assert "—" not in c[k], f"{m}/{c['id']} {k} has an em dash"
+    from preflight.engine import Checks
+    ch = Checks(rules["methods"]["screenprint"], rules["customer_common"])
+    item = ch.add("clipping_masks", "fail", "Found 2.")
+    assert item["customer"] and item["detail"].endswith(f'For the customer: "{item["customer"]}"')
+    assert "customer" not in ch.add("clipping_masks", "pass", "None found.")
+    assert ch.add("multi_artboard", "attention", "2 pages.")["customer"].startswith("Your file has more than one")
