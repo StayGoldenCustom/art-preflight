@@ -1,5 +1,6 @@
 state.json
 results.json
+alerts.json
 out/
 watch.log
 report.html

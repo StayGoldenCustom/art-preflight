@@ -1,15 +1,22 @@
-"""Watch the Dropbox print folders and Preflight new files (Matt, 2026-12-11).
+"""Watch the Dropbox print folders and check new files (Matt, 2026-12-11).
 
-Each run: look at the top level of each watched folder (subfolders are skipped), and run
-Preflight on any file added or changed since the last run, at 4x4" and 10x10" (long side
-fitted), the same way the calibration did. Results go to watch/out/ and the report page
-watch/report.html (newest first). Nothing is sent anywhere.
+Each run looks at the top level of each watched folder (subfolders are skipped) and checks
+files added or changed since the last run. Only these checks (Matt's list):
+
+  Screen print: clipping masks, pattern fills, fonts not outlined.
+  DTF: soft edges at 10x10; if flagged, again at 4x4, and only if still flagged it's an
+       alert. Also semi-transparency over the allowed area (checked at 10x10).
+
+Anything flagged is queued in alerts.json; a scheduled Claude task posts them to Slack
+(--alerts lists unsent ones, --mark-sent marks them sent). Report page: watch/report.html.
 
 The first run only takes a snapshot of what's already there, so the thousands of existing
 files aren't checked. Files still syncing (changed in the last 2 minutes) wait for the next run.
 
-Usage: python watch_folders.py            (normal run, e.g. from Task Scheduler)
-       python watch_folders.py --rebuild  (just rebuild report.html)
+Usage: python watch_folders.py              (check new files)
+       python watch_folders.py --alerts     (print unsent alerts as JSON)
+       python watch_folders.py --mark-sent  (mark all alerts sent)
+       python watch_folders.py --rebuild    (just rebuild report.html)
 """
 import base64
 import html
@@ -32,11 +39,15 @@ FOLDERS = {
 EXTS = {".ai", ".pdf", ".eps", ".svg", ".png", ".jpg", ".jpeg", ".psd"}
 SIZES = {"4x4": ("box_4x4", 4.0), "10x10": ("wide_12", 10.0)}
 SETTLE_S = 120
-MAX_PER_RUN = 20          # a big drop of files is worked through over several runs
+MAX_PER_RUN = 60          # a big drop of files is worked through over several runs
 STATE = HERE / "state.json"
 RESULTS = HERE / "results.json"
 OUT = HERE / "out"
 LOG = HERE / "watch.log"
+ALERTS = HERE / "alerts.json"
+SP_CHECKS = ("clipping_masks", "pattern_fills", "live_text")
+DTF_EDGE = "edge_semi_transparency"
+DTF_AREA = "large_semi_transparent_area"
 TITLE = {"screenprint": "Screen print", "dtf": "DTF"}
 
 
@@ -54,26 +65,48 @@ def listing(folder: Path):
             if f.is_file() and f.suffix.lower() in EXTS and not f.name.startswith(".")}
 
 
+def _run(data, name, method, preset, side, wide):
+    return run_preflight(data, name, method, preset, use_vision=False,
+                         target_width_in=side if wide else None, target_height_in=None if wide else side)
+
+
+def _save(r, stamp, label):
+    src = r["images"].get("marked") or r["images"].get("preview")
+    if not src:
+        return None
+    img = f"{stamp}__{label}.png"
+    (OUT / img).write_bytes(base64.b64decode(src.split(",", 1)[1]))
+    return img
+
+
+def _flagged(r, ids):
+    return [{k: c[k] for k in ("id", "label", "status", "detail")}
+            for c in r["checks"] if c["id"] in ids and c["status"] in ("fail", "attention", "cannot_check")]
+
+
 def check(method: str, f: Path) -> dict:
+    """Returns {"runs": {label: {...}}, "alerts": [check, ...]}."""
     data = f.read_bytes()
     probe = run_preflight(data, f.name, method, "box_4x4", use_vision=False)
     if "final_size_in" not in probe:
         return {"error": probe.get("summary") or probe.get("verdict") or "Couldn't read the file."}
-    wide = probe["final_size_in"]["w"] >= probe["final_size_in"]["h"]
-    res = {}
     stamp = f"{int(time.time())}_{abs(hash(f.name)) % 10**6}"
-    for label, (preset, side) in SIZES.items():
-        r = run_preflight(data, f.name, method, preset, use_vision=False,
-                          target_width_in=side if wide else None, target_height_in=None if wide else side)
-        img = None
-        src = r["images"].get("marked") or r["images"].get("preview")
-        if src:
-            img = f"{stamp}__{label}.png"
-            (OUT / img).write_bytes(base64.b64decode(src.split(",", 1)[1]))
-        res[label] = {"verdict": r["verdict"], "size": r["final_size_in"], "image": img,
-                      "checks": [{k: c[k] for k in ("label", "status", "detail")}
-                                 for c in r["checks"] if c["status"] in ("fail", "attention", "cannot_check")]}
-    return res
+    if method == "screenprint":
+        # structure checks don't depend on size
+        flags = _flagged(probe, SP_CHECKS)
+        return {"runs": {"4x4": {"size": probe["final_size_in"], "image": _save(probe, stamp, "4x4"), "checks": flags}},
+                "alerts": flags}
+    wide = probe["final_size_in"]["w"] >= probe["final_size_in"]["h"]
+    big = _run(data, f.name, method, "wide_12", 10.0, wide)
+    runs = {"10x10": {"size": big["final_size_in"], "image": _save(big, stamp, "10x10"),
+                      "checks": _flagged(big, (DTF_EDGE, DTF_AREA))}}
+    alerts = _flagged(big, (DTF_AREA,))
+    if _flagged(big, (DTF_EDGE,)):
+        small = _run(data, f.name, method, "box_4x4", 4.0, wide)
+        edge4 = _flagged(small, (DTF_EDGE,))
+        runs["4x4"] = {"size": small["final_size_in"], "image": _save(small, stamp, "4x4"), "checks": edge4}
+        alerts += [dict(c, detail=c["detail"] + " (flagged at 10x10 and again at 4x4)") for c in edge4]
+    return {"runs": runs, "alerts": alerts}
 
 
 ICON = {"pass": "✅ pass", "attention": "⚠️ needs attention", "fail": "❌ fail", "cannot_check": "⏸ can't check"}
@@ -89,20 +122,19 @@ def report():
             rows.append(f"<section>{head}<p>⏸ {html.escape(it['result']['error'])}</p></section>")
             continue
         cols = []
-        for label, r in it["result"].items():
+        for label, r in it["result"]["runs"].items():
             s = r["size"]
             lis = "".join(f"<li><b>{html.escape(c['label'])}</b> ({c['status']}): {html.escape(c['detail'])}</li>"
                           for c in r["checks"]) or "<li>Nothing flagged.</li>"
             img = f"<img src='out/{r['image']}'>" if r["image"] else ""
-            cols.append(f"<div class='col'><h3>{label}\" ({s['w']}\" x {s['h']}\"): "
-                        f"{ICON.get(r['verdict'], r['verdict'])}</h3>{img}<ul>{lis}</ul></div>")
+            cols.append(f"<div class='col'><h3>{label}\" ({s['w']}\" x {s['h']}\")</h3>{img}<ul>{lis}</ul></div>")
         rows.append(f"<section>{head}<div class='cols'>{''.join(cols)}</div></section>")
     doc = f"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Preflight folder watch</title>
 <style>body{{font:14px system-ui;margin:24px;max-width:1300px}} section{{border-top:1px solid #ccc;padding:12px 0}}
 .meta{{color:#666}} .cols{{display:flex;gap:16px}} .col{{flex:1}} img{{max-width:100%;max-height:360px;background:#808080}}
 h2{{margin:0 0 4px;font-size:17px}} h3{{font-size:14px}}</style></head><body>
-<h1>Preflight folder watch</h1><p>New files in the screen print and DTF folders, checked at 4x4" and 10x10"
-(no AI review). Newest first. Last updated {datetime.now():%Y-%m-%d %H:%M}.</p>
+<h1>Preflight folder watch</h1><p>New files in the screen print folder (masks, pattern fills, fonts) and
+the DTF folder (soft edges at 10x10 then 4x4, semi-transparent areas). No AI review. Newest first. Last updated {datetime.now():%Y-%m-%d %H:%M}.</p>
 {''.join(rows) or '<p>No new files yet.</p>'}</body></html>"""
     (HERE / "report.html").write_text(doc, encoding="utf-8")
 
@@ -111,6 +143,16 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     if "--rebuild" in sys.argv:
         report()
+        return
+    if "--alerts" in sys.argv:
+        sys.stdout.reconfigure(encoding="utf-8")
+        print(json.dumps([a for a in load(ALERTS, []) if not a["sent"]], indent=1, ensure_ascii=False))
+        return
+    if "--mark-sent" in sys.argv:
+        q = load(ALERTS, [])
+        for a in q:
+            a["sent"] = True
+        ALERTS.write_text(json.dumps(q, indent=1), encoding="utf-8")
         return
     state = load(STATE, {})
     items = load(RESULTS, [])
@@ -134,6 +176,13 @@ def main():
             except Exception as e:
                 result = {"error": f"{type(e).__name__}: {e}"}
                 log(traceback.format_exc()[-800:])
+            if result.get("alerts") or "error" in result:
+                q = load(ALERTS, [])
+                q.append({"file": name, "method": TITLE[method], "folder": folder.name, "sent": False,
+                          "checked": f"{datetime.now():%Y-%m-%d %H:%M}",
+                          "items": result.get("alerts") or [{"label": "File", "status": "cannot_check",
+                                                             "detail": result["error"]}]})
+                ALERTS.write_text(json.dumps(q[-500:], indent=1), encoding="utf-8")
             items.insert(0, {"file": name, "method": method, "folder": folder.name,
                              "checked": f"{datetime.now():%Y-%m-%d %H:%M}", "result": result})
             seen[name] = mtime
