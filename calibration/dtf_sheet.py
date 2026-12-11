@@ -2,7 +2,8 @@
 import json, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
-O = Path(__file__).parent / "dtf" / "out"
+import os
+O = Path(__file__).parent / os.environ.get("METHOD", "dtf") / "out"
 r = json.loads((O / "results.json").read_text())
 def tile(p, h=520):
     im = Image.open(O / p).convert("RGBA"); im.thumbnail((h * 2, h))

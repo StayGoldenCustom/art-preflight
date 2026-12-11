@@ -34,10 +34,19 @@ def main():
     Image.fromarray(arr, "RGBA").save(OUT / "checker_shaded.png")
 
     # 1. Clean 2-colour vector logo: should pass screen print
+    # (rounded corners: an artboard-sized plain rectangle is now read as background)
     svg("sp_good.svg", """
-      <rect x="0" y="0" width="400" height="400" fill="#1b2a49"/>
+      <rect x="0" y="0" width="400" height="400" rx="40" fill="#1b2a49"/>
       <circle cx="200" cy="200" r="140" fill="#f2b705"/>
       <rect x="120" y="180" width="160" height="40" fill="#1b2a49"/>""")
+
+    # 1a. White art on an artboard-sized black rectangle (the shirt colour), with a near-black
+    # #231F20 detail that matches the shirt and isn't an extra ink
+    svg("sp_on_black.svg", """
+      <rect x="0" y="0" width="400" height="400" fill="#000000"/>
+      <circle cx="200" cy="200" r="150" fill="#ffffff"/>
+      <rect x="140" y="180" width="120" height="40" fill="#231f20"/>
+      <rect x="60" y="196" width="280" height="2" fill="#000000"/>""")
 
     # 1b. Affinity-style export: white art on a huge magenta garment stand-in, 2:1 art in a square viewBox
     svg("bg_magenta.svg", """

@@ -180,7 +180,7 @@ def hex_colour(c) -> str:
 
 
 # ----------------------------------------------------------- thin features
-def thin_features(alpha: np.ndarray, dpi: float, thr_in: float, max_dpi: float = 400.0):
+def thin_features(alpha: np.ndarray, dpi: float, thr_in: float, max_dpi: float = 400.0, stats: dict | None = None):
     """Find lines/shapes narrower than thr_in at print size.
 
     Returns (mask at input resolution or None, min width found in inches or None).
@@ -219,6 +219,27 @@ def thin_features(alpha: np.ndarray, dpi: float, thr_in: float, max_dpi: float =
         return None, None
     keep = np.isin(labels, keep_ids)
     min_w_in = float(min(widths)) / work_dpi
+    if stats is not None:
+        art_px = max(1, mask.sum())
+        stats["thin_pct"] = 100.0 * keep.sum() / art_px
+        # Is each thin piece part of a much bigger solid shape? Then it loses definition but still
+        # shows (Matt, 2026-12-11). Pieces standing on their own are the ones that drop out.
+        whole, _ = ndi.label(mask, structure=np.ones((3, 3)))
+        core_area = np.bincount(whole[opened & mask].ravel(), minlength=whole.max() + 1)
+        thin_area = ndi.sum(thin, labels, index=keep_ids)
+        iso_px, iso_w, att_px = 0, [], 0
+        for lid, ta, w in zip(keep_ids, thin_area, widths):
+            sl = objs[lid - 1]
+            sub = labels[sl] == lid
+            parent = np.bincount(whole[sl][sub]).argmax()
+            if core_area[parent] >= 4 * ta:
+                att_px += ta
+            else:
+                iso_px += ta
+                iso_w.append(w)
+        stats["attached_pct"] = 100.0 * att_px / art_px
+        stats["isolated_pct"] = 100.0 * iso_px / art_px
+        stats["isolated_min_in"] = float(min(iso_w)) / work_dpi if iso_w else None
     grown = ndi.binary_dilation(keep, iterations=max(2, int(thr_px)))
     if factor < 1:
         grown = np.asarray(Image.fromarray(grown.astype(np.uint8) * 255).resize(
@@ -272,9 +293,60 @@ def merge_vector_colours(colours: dict, merge_de: float = 3.0) -> list[str]:
         if rgb is None:
             continue
         lab = rgb2lab(np.clip(np.array(rgb, dtype=float), 0, 1).reshape(1, 1, 3))[0, 0]
+        # Plain black and rich black (or any very dark neutral) print from one black screen
+        # (Matt, 2026-12-11).
+        if lab[0] < 20 and np.hypot(lab[1], lab[2]) < 10 and any(o[0] < 20 and np.hypot(o[1], o[2]) < 10 for _, o in labs):
+            continue
         if all(np.linalg.norm(lab - other) >= merge_de for _, other in labs):
             labs.append((k, lab))
     return spots + [k for k, _ in labs]
+
+
+def split_inks(rgba: np.ndarray, inks):
+    """Yield (hex, alpha) for each ink: opaque pixels nearest that ink colour. With inks None
+    (or one ink) the whole design's alpha is used. A one-pixel majority filter keeps
+    anti-aliased edges between two inks from reading as thin slivers (it also drops
+    one-pixel lines, which are far under 1 pt at the working resolution)."""
+    alpha = rgba[..., 3]
+    if not inks or len(inks) == 1:
+        yield (hex_colour(inks[0]) if inks else "all"), alpha
+        return
+    rgb = rgba[..., :3].astype(np.int32)
+    best = np.full(alpha.shape, np.iinfo(np.int32).max, np.int32)
+    idx = np.zeros(alpha.shape, np.uint8)
+    for i, c in enumerate(inks):
+        d = ((rgb - np.array(c, np.int32)) ** 2).sum(-1)
+        closer = d < best
+        best[closer], idx[closer] = d[closer], i
+    del best
+    opaque = alpha > 127
+    for i, c in enumerate(inks):
+        m = ndi.median_filter((opaque & (idx == i)).astype(np.uint8), size=3).astype(bool)
+        if m.any():
+            yield hex_colour(c), m.astype(np.uint8) * 255
+
+
+def tiny_dots(alpha: np.ndarray, dpi: float, max_in: float, max_dpi: float = 400.0):
+    """Separate pieces whose equivalent diameter and span are both under max_in (stipple,
+    halftone and speckle texture). Returns the list of diameters in inches."""
+    factor = min(1.0, max_dpi / dpi)
+    a = resample_alpha(alpha, factor) > 127
+    work_dpi = dpi * factor
+    lab, n = ndi.label(a, structure=np.ones((3, 3)))
+    if n == 0:
+        return []
+    areas = np.bincount(lab.ravel())[1:]
+    objs = ndi.find_objects(lab)
+    lim = max_in * work_dpi
+    out = []
+    for i, sl in enumerate(objs):
+        if sl is None or areas[i] < 2:   # single pixels are render noise
+            continue
+        d = 2 * np.sqrt(areas[i] / np.pi)
+        span = max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start)
+        if d < lim and span < 2 * lim:
+            out.append(d / work_dpi)
+    return out
 
 
 def all_white(rgba: np.ndarray) -> bool:

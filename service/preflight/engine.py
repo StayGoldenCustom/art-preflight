@@ -33,7 +33,7 @@ _RENDER_LOCK = threading.Lock()  # anti-aliasing is a global MuPDF setting
 
 LABELS = {
     "ai_pdf_compat": "AI file can be read", "multi_artboard": "Artboards", "loose_crop": "Cropped tight",
-    "is_vector": "Vector artwork", "vector_preferred": "File type", "min_line_weight": "Line weight",
+    "is_vector": "Vector artwork", "vector_preferred": "File type", "min_line_weight": "Line weight", "trace_outlines": "Tracing outlines", "vectorize_source": "Image size for Vectorize",
     "no_transparency": "Transparency", "clipping_masks": "Clipping masks", "pattern_fills": "Pattern fills",
     "embedded_raster": "Placed images", "max_colours": "Colour count", "gradients": "Gradients",
     "live_text": "Fonts outlined", "min_resolution": "Resolution", "has_background": "Background",
@@ -155,10 +155,13 @@ def _vector_background(page):
         return None
     r, pr = first["rect"], page.rect
     # It must sit behind everything else (contain all other drawings, images and text) and
-    # bleed past the page edge somewhere. A rectangle exactly the size of the artboard may be
-    # a square design element, so it's left alone.
+    # bleed past the page edge or exactly fill the artboard.
     bleeds = r.x0 < pr.x0 - 0.5 or r.y0 < pr.y0 - 0.5 or r.x1 > pr.x1 + 0.5 or r.y1 > pr.y1 + 0.5
-    if not bleeds:
+    # A rectangle exactly filling the artboard behind everything is usually the garment colour
+    # too, so treat it as background to remove (Matt, 2026-12-11).
+    fills_board = (abs(r.x0 - pr.x0) <= 1 and abs(r.y0 - pr.y0) <= 1 and abs(r.x1 - pr.x1) <= 1
+                   and abs(r.y1 - pr.y1) <= 1)
+    if not (bleeds or fills_board):
         return None
     others = [d["rect"] for d in drawings[1:]]
     try:
@@ -533,12 +536,38 @@ def _gradient_count(art: Art) -> int:
     return len(art.scan.gradients)
 
 
-def _vector_colours(art: Art) -> list[str]:
-    cols = art.scan.colours
+def _ink_rgbs(art: Art, drop_keys=()) -> list | None:
+    """The file's inks as 0-255 RGB, or None when they can't be told apart reliably
+    (spot colours without a preview colour, gradients, placed images, or lots of colours)."""
+    keys = _vector_colours(art, drop_keys)
+    rgbs = [art.scan.colours.get(k) for k in keys]
+    if not rgbs or len(rgbs) > 8 or _gradient_count(art) or art.scan.images:
+        return None
+    if any(c is None for c in rgbs):
+        # Spot colours carry no screen colour in the scan: read the inks from the render instead.
+        n, kept = imaging.count_colours(art.rgba)
+        return [c for c, _ in kept] if 1 <= n <= 8 else None
+    return [tuple(int(round(v * 255)) for v in c) for c in rgbs]
+
+
+def k_same(stroke, fill_at, bk) -> bool:
+    w, b, f, k = stroke
+    return k is not None and k in fill_at.get(bk(b), ())
+
+
+def _pct(p: float) -> str:
+    return f"{p:.1f}%" if p >= 0.1 else "under 0.1%"
+
+
+def _vector_colours(art: Art, drop_keys=()) -> list[str]:
+    cols = {k: v for k, v in art.scan.colours.items() if k not in drop_keys}
     if art.background:
         bg = np.array(art.background["rgb"], float)
+        # Colours that are a near match for the background (e.g. #231F20 "black" on a #000000
+        # background) are the garment colour too, not an extra ink.
+        bg_lab = imaging.rgb2lab((bg / 255).reshape(1, 1, 3))[0, 0]
         cols = {k: v for k, v in cols.items()
-                if v is None or np.abs(np.array(v, float) * 255 - bg).sum() > 30}
+                if v is None or np.linalg.norm(imaging.rgb2lab(np.clip(np.array(v, float), 0, 1).reshape(1, 1, 3))[0, 0] - bg_lab) > 15}
     return imaging.merge_vector_colours(cols)
 
 
@@ -546,10 +575,16 @@ def _screenprint(art: Art, checks: Checks, preview):
     r = checks.rule
     if art.kind == "raster":
         checks.add("is_vector", "fail", r("is_vector")["message"] + " This is a raster image.")
+        vs = r("vectorize_source")
+        if art.dpi < vs["min_dpi"] - 0.5:
+            checks.add("vectorize_source", "attention",
+                       vs["message"].format(dpi=f"{art.dpi:.0f}", width=_fmt_in(art.final_in[0])))
+        else:
+            checks.add("vectorize_source", "pass", f"{art.dpi:.0f} DPI at print size, enough to vectorize.")
         n, _ = imaging.count_colours(art.rgba)
         mx = r("max_colours")["max"]
         checks.fail_or("max_colours", n > mx, f"About {n} colours found (limit {mx}, highlight white counts).",
-                       f"About {n} colours found.")
+                       f"About {n} colour{'s' if n != 1 else ''} found.")
         for cid in ("min_line_weight", "no_transparency", "clipping_masks", "pattern_fills", "embedded_raster",
                     "gradients", "live_text"):
             checks.add(cid, "not_checked", "Checked after the art is vectorized.")
@@ -557,20 +592,109 @@ def _screenprint(art: Art, checks: Checks, preview):
 
     checks.add("is_vector", "pass", "Vector file.")
     # line weight: exact strokes, plus thin filled shapes from the render
-    thr_pt = r("min_line_weight")["threshold_pt"]
-    strokes = [(w * art.scale, b) for w, b in art.scan.strokes]
-    thin_strokes = [(w, b) for w, b in strokes if w < thr_pt]
-    mask, min_w_in = imaging.thin_features(art.rgba[..., 3], art.dpi, thr_pt / 72)
+    lw = r("min_line_weight")
+    thr_pt = lw["threshold_pt"]
+    to = r("trace_outlines")
+    info = art.scan.stroke_info if len(art.scan.stroke_info) == len(art.scan.strokes) else [(False, None)] * len(art.scan.strokes)
+    # A stroke "outlines a shape" when it's on a filled path, or its box matches a filled path's box
+    # (Image Trace / Illustrator writes the outline as a separate path).
+    tol = 0.5
+    def _bk(b):
+        return tuple(round(v / tol) for v in b)
+    fill_at = {}
+    for b, k in art.scan.fill_boxes:
+        fill_at.setdefault(_bk(b), set()).add(k)
+    def _on_fill(b, f):
+        return f or _bk(b) in fill_at
+    raw = [(w * art.scale, b, f, k) for (w, b), (f, k) in zip(art.scan.strokes, info)]
+    # A stroke in the same colour as the shape it outlines is part of that shape, not a line
+    # (Matt, 2026-12-11). It only makes the shape a little bolder.
+    strokes = [(w, b, _on_fill(b, f), k) for w, b, f, k in raw if not k_same((w, b, f, k), fill_at, _bk)]
+    # Compound shapes split into several outline paths, so not every one matches a box. If most
+    # hairlines in a colour outline shapes, treat that colour's hairlines as outlines.
+    by_key = {}
+    for w, b, f, k in strokes:
+        if w < to["max_pt"]:
+            by_key.setdefault(k, []).append(f)
+    outline_colours = {k for k, fs in by_key.items() if sum(fs) >= 0.5 * len(fs)}
+    strokes = [(w, b, f or (w < to["max_pt"] and k in outline_colours), k) for w, b, f, k in strokes]
+    # Hairline outlines on filled shapes are tracing leftovers, not printable lines (Matt, 2026-12-11).
+    outlines = [s for s in strokes if s[2] and s[0] < to["max_pt"]]
+    outline_keys = {s[3] for s in outlines}
+    thin_strokes = [(w, b) for w, b, f, k in strokes if w < thr_pt and not (f and w < to["max_pt"])]
+    # colours used only by those outlines aren't inks
+    real_stroke_keys = {k for w, b, f, k in strokes if not (f and w < to["max_pt"])}
+    drop_keys = {k for k in outline_keys if art.scan.colour_uses.get(k) == {"stroke"} and k not in real_stroke_keys}
+    # Measure each ink on its own (Matt, 2026-12-11): white lines inside a solid black shape have
+    # no outside edge, so measuring the whole design's outline misses them.
+    inks = _ink_rgbs(art, drop_keys)
+    stats, mask, min_w_in = {}, None, None
+    art_px = max(1, int((art.rgba[..., 3] > 127).sum()))
+    dots = []
+    for hexc, ink_alpha in imaging.split_inks(art.rgba, inks):
+        dots += imaging.tiny_dots(ink_alpha, art.dpi, r("halftone_dots")["max_median_pt"] / 72)
+        st = {}
+        m, mw = imaging.thin_features(ink_alpha, art.dpi, thr_pt / 72, stats=st)
+        if m is None:
+            continue
+        # report as a share of the whole design, so a tiny ink can't swing the result
+        share = int((ink_alpha > 127).sum()) / art_px
+        # worst single screen: standalone thin share of that ink, with its share of the design
+        if st.get("isolated_pct", 0) * share >= lw.get("specks_max_pct", 0):
+            stats["screen_isolated_pct"] = max(stats.get("screen_isolated_pct", 0.0), st["isolated_pct"])
+        for key in ("thin_pct", "isolated_pct", "attached_pct"):
+            if key in st:
+                st[key] *= share
+        mask = m if mask is None else (mask | m)
+        min_w_in = mw if min_w_in is None else min(min_w_in, mw)
+        for key in ("isolated_pct", "attached_pct"):
+            stats[key] = stats.get(key, 0.0) + st.get(key, 0.0)
+        if st.get("isolated_min_in") and (not stats.get("isolated_min_in") or st["isolated_min_in"] < stats["isolated_min_in"]):
+            stats["isolated_min_in"] = st["isolated_min_in"]
     min_found = min([w for w, _ in thin_strokes] + ([min_w_in * 72] if min_w_in else []), default=None)
-    ov = None
-    if mask is not None:
-        ov = imaging.mask_overlay(mask, preview.size)
+    ov = imaging.mask_overlay(mask, preview.size) if mask is not None else None
     if thin_strokes:
         box_ov = imaging.box_overlay(_pt_boxes_to_px(art, [b for _, b in thin_strokes], preview.size), preview.size)
         ov = box_ov if ov is None else Image.alpha_composite(ov, box_ov)
-    failed = min_found is not None
-    checks.fail_or("min_line_weight", failed, f"Thinnest found: {min_found:.2f} pt at print size." if failed else "",
-                   f"Nothing under {thr_pt:g} pt at print size.", overlay=ov)
+    iso_pct = stats.get("isolated_pct", 0.0)
+    att_pct = stats.get("attached_pct", 0.0)
+    if min_found is None:
+        checks.add("min_line_weight", "pass", f"Nothing under {thr_pt:g} pt at print size.")
+    elif (stats.get("screen_isolated_pct", 0) >= lw.get("isolated_fail_pct", 1.0) and not thin_strokes
+          and max(art.final_in) >= lw.get("large_print_in", 1e9)):
+        # Big prints: lost detail in a busy design is unlikely to be noticed (Matt, 2026-12-11).
+        checks.add("min_line_weight", "attention",
+                   lw["message_isolated_large"].format(pct=_pct(stats["screen_isolated_pct"]))
+                   + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
+    elif thin_strokes or stats.get("screen_isolated_pct", 0) >= lw.get("isolated_fail_pct", 1.0):
+        # Stroked lines, or thin pieces standing on their own, won't hold on the screen.
+        thinnest = min([w for w, _ in thin_strokes] + ([stats["isolated_min_in"] * 72] if stats.get("isolated_min_in") else []),
+                       default=min_found)
+        checks.add("min_line_weight", "fail", lw["message"] + f" Thinnest found: {thinnest:.2f} pt at print size.", overlay=ov)
+    elif iso_pct >= lw.get("specks_max_pct", 0):
+        msg = lw["message_isolated"].format(pct=_pct(iso_pct))
+        if att_pct >= lw.get("specks_max_pct", 0):
+            msg += " " + lw["message_attached"].format(pct=_pct(att_pct))
+        checks.add("min_line_weight", "attention", msg + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
+    elif att_pct >= lw.get("specks_max_pct", 0):
+        checks.add("min_line_weight", "attention", lw["message_attached"].format(pct=_pct(att_pct))
+                   + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
+    else:
+        checks.add("min_line_weight", "pass", lw["message_specks"].format(pct=_pct(iso_pct + att_pct))
+                   + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
+    hd = r("halftone_dots")
+    if len(dots) >= hd["min_dots"] and np.median(dots) * 72 < hd["max_median_pt"]:
+        checks.add("halftone_dots", "attention", hd["message"].format(n=f"{len(dots):,}", median=f"{np.median(dots) * 72:.2f} pt"))
+    else:
+        checks.add("halftone_dots", "pass", "No texture of tiny dots.")
+    if outlines:
+        k = next(iter(outline_keys))
+        rgb = art.scan.colours.get(k)
+        colour = "#%02X%02X%02X" % tuple(int(round(c * 255)) for c in rgb) if rgb else (k or "unknown colour")
+        checks.add("trace_outlines", "attention", to["message"].format(n=len(outlines), colour=colour),
+                   overlay=imaging.box_overlay(_pt_boxes_to_px(art, [s[1] for s in outlines], preview.size), preview.size))
+    else:
+        checks.add("trace_outlines", "pass", "None found.")
 
     tr = _transparency(art)
     checks.fail_or("no_transparency", bool(tr), "Found: " + ", ".join(tr[:4]) + "." if tr else "", "None found.")
@@ -579,7 +703,7 @@ def _screenprint(art: Art, checks: Checks, preview):
     n_img = art.svg["images"] if art.svg else len(art.scan.images)
     checks.fail_or("embedded_raster", n_img > 0, f"Found {n_img}.", "None found.")
 
-    cols = _vector_colours(art)
+    cols = _vector_colours(art, drop_keys)
     mx = r("max_colours")["max"]
     checks.fail_or("max_colours", len(cols) > mx, f"{len(cols)} colours found (limit {mx}, highlight white counts).",
                    f"{len(cols)} colour{'s' if len(cols) != 1 else ''} found.")

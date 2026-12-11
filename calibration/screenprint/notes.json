@@ -1,0 +1,326 @@
+{
+ "1": {
+  "4x4": [
+   [
+    "Clean",
+    "note",
+    "Pass",
+    "One ink, solid bars, nothing thin."
+   ]
+  ],
+  "10x10": [
+   [
+    "Clean",
+    "note",
+    "Pass",
+    "Same at 10\" x 2.63\"."
+   ]
+  ],
+  "general": [
+   "Matt: agreed, clean pass."
+  ]
+ },
+ "2": {
+  "4x4": [
+   [
+    "Transparency fail (first run)",
+    "false",
+    "Wrong flag, fixed",
+    "One fill was set to 99.6% opacity, an Illustrator rounding leftover that prints solid. Preflight now treats 99% and up as solid, so this is a pass."
+   ],
+   [
+    "Thinnest part",
+    "note",
+    "OK",
+    "The thin stroke of the K and the B's spine are well over 1 pt at 4\" tall."
+   ]
+  ],
+  "10x10": [
+   [
+    "Clean",
+    "note",
+    "Pass",
+    "One ink, nothing thin."
+   ]
+  ],
+  "general": [
+   "One white ink (very slightly off-white in the file, which doesn't matter for screen print since the ink colour is picked at press).",
+   "Matt: agreed, pass."
+  ],
+  "question": "Agree this is a pass now that the 99.6% opacity is treated as solid?"
+ },
+ "3": {
+  "4x4": [
+   [
+    "Hidden grey hairline strokes on every shape",
+    "false",
+    "Mostly a wrong flag",
+    "All 992 shapes have a 0.1 pt grey stroke (#7C7879) around them, a leftover from Image Trace. That's the 0.02 pt reading and nearly all the pink boxes, and it's why Preflight counts 2 colours on a 1 colour file. They don't show at print size."
+   ],
+   [
+    "Guitar hatching is genuinely thin",
+    "attention",
+    "Real at 4\"",
+    "Ignoring the grey strokes, about 17% of the art is under 1 pt at 4\" wide (thinnest 0.36 pt): the guitar body shading, the neck frets and the ashtray. At left chest size that detail will fill in or drop out."
+   ]
+  ],
+  "10x10": [
+   [
+    "Same hidden grey strokes",
+    "false",
+    "Mostly a wrong flag",
+    "Same as 4x4."
+   ],
+   [
+    "Art itself holds up",
+    "note",
+    "OK",
+    "Without the strokes, only a few tiny specks (0.1% of the art) are under 1 pt, thinnest 0.51 pt. At full size the hatching is fine."
+   ]
+  ],
+  "general": [
+   "One cream ink plus the invisible grey strokes.",
+   "Proposal: strokes thinner than 0.25 pt at print size that sit on the edge of a filled shape get reported as 'hairline outlines left from tracing, remove before separating' (attention, not fail), and are not counted as an ink colour. Lines under 1 pt in the actual art still fail.",
+   "Matt: agreed. Trace outlines are now a needs-attention note and aren't counted as an ink; specks under 0.5% of the art no longer fail line weight. After the change: 4x4 fails (hatching, 0.36 pt), 10x10 needs attention (outlines only, 1 colour)."
+  ],
+  "question": "Agree: the 4\" fail is real (hatching too fine), 10\" should pass, and the hidden grey trace outlines become an attention note rather than a fail or a second colour?"
+ },
+ "4": {
+  "4x4": [
+   [
+    "Fur strands and distressing under 1 pt",
+    "attention",
+    "Real, but minor",
+    "At 3.1\" x 4\" about 1.3% of the art is under 1 pt: the thinnest fur strands on the dog and a few grunge bits in BLEED. Thinnest 0.36 pt. Those strands will thin out or drop on press, but the dog still reads. It's a fail under the current rule (more than 0.5% of the art)."
+   ]
+  ],
+  "10x10": [
+   [
+    "Only tiny specks left",
+    "note",
+    "Pass",
+    "At 7.8\" x 10\" the thin parts drop to about 0.45% of the art, just under the 0.5% specks limit, so it passes with the specks note."
+   ]
+  ],
+  "general": [
+   "One ink (Sandy Tan 4029C, a cream). No strokes, no hidden outlines, no transparency. Clean file.",
+   "The grunge texture is meant to be rough, so losing a few specks of it is in keeping with the design.",
+   "Matt: make it attention. It loses some detail but still prints well. Fine pieces connected to a much bigger area stay visible, just less defined. Rule now: thin parts of a bigger shape are needs attention; thin pieces standing on their own (0.5% or more of the art) still fail. Dog Pound 4x4 is now attention, Cameron 4x4 still fails."
+  ],
+  "question": "At 4x4, should this fail (fur strands too fine at left chest size), or is 1.3% thin detail in a distressed design acceptable as needs attention?"
+ },
+ "5": {
+  "4x4": [
+   [
+    "Same-colour stroke (was a fail)",
+    "false",
+    "Fixed: pass",
+    "Each letter's 1 pt navy stroke traces its own navy fill, so it's now treated as part of the letter. Passes."
+   ]
+  ],
+  "10x10": [
+   [
+    "Same as 4x4",
+    "false",
+    "Fixed: pass",
+    "Passes."
+   ]
+  ],
+  "general": [
+   "One ink, navy (CMYK 100/100/25/25). Outlined, no transparency.",
+   "Matt: yes, a same-colour stroke counts as the same shape. After the change Strong Tides passes at both sizes."
+  ]
+ },
+ "6": {
+  "4x4": [
+   [
+    "Black rectangle is now background",
+    "note",
+    "Fixed",
+    "The artboard-sized black rectangle is treated as the shirt and left out, with a needs-attention note to confirm. The art is now sized on the white design itself (2.63\" x 4\")."
+   ],
+   [
+    "White measured on its own",
+    "attention",
+    "Needs attention",
+    "1.4% of the white is fine detail attached to bigger shapes (lighthouse top, rocks, the small fox head in the title). Thin pieces standing on their own are under 0.5%, so it isn't a fail."
+   ],
+   [
+    "Colours",
+    "note",
+    "Fixed",
+    "#231F20 is a near match for the black background, so it counts as the shirt too. 1 colour (white)."
+   ]
+  ],
+  "10x10": [
+   [
+    "Background note only",
+    "note",
+    "Needs attention",
+    "Line weight passes (0.2% specks). Only the background confirmation remains."
+   ]
+  ],
+  "general": [
+   "Matt: yes to per-ink line weight, and an artboard-sized rectangle is typically a background to remove.",
+   "Measured per ink, the 4x4 is needs attention rather than the fail I first estimated. My first estimate measured the white at the artboard's size, not the art's.",
+   "Also changed: a colour within a small difference of the background (like #231F20 on #000000) counts as the garment, not an extra ink."
+  ]
+ },
+ "7": {
+  "4x4": [
+   [
+    "Raster PNG",
+    "fail",
+    "Agree",
+    "Screen print needs vector, so it fails with the Vectorize fix offered. Everything else waits until it's vectorized."
+   ],
+   [
+    "Very small source",
+    "attention",
+    "Worth adding",
+    "The file is only 384 x 306 px. That's 96 DPI at 4\" and 38 DPI at 10\". Vectorize will have to guess at the letter edges and the distressed texture, so it may need cleanup or a redraw."
+   ]
+  ],
+  "10x10": [
+   [
+    "Same",
+    "fail",
+    "Agree",
+    "Same as 4x4."
+   ]
+  ],
+  "general": [
+   "One white ink, distressed lettering.",
+   "Matt: yes, add it. Preflight now adds 'Image size for Vectorize' (needs attention, Clean & Redraw offered) when a raster for screen print is under 150 DPI at print size. Timber Ship: 96 DPI at 4\", 38 DPI at 10\"."
+  ]
+ },
+ "8": {
+  "4x4": [
+   [
+    "Thin line ends and window frames",
+    "attention",
+    "Agree",
+    "At 4\" x 3\" about 1.7% of the art is under 1 pt (thinnest 0.72 pt): the tapered ends of the hull lines, the cabin window frames and the bow curve. They all join bigger lines, so they'll print a bit softer, not disappear."
+   ]
+  ],
+  "10x10": [
+   [
+    "Holds up",
+    "note",
+    "Pass",
+    "At 10\" wide only 0.1% is under 1 pt."
+   ]
+  ],
+  "general": [
+   "One black ink, line drawing, outlined text. No hidden strokes or background.",
+   "Matt: agreed."
+  ]
+ },
+ "9": {
+  "4x4": [
+   [
+    "Clean at 3.3\" x 4\"",
+    "note",
+    "Pass",
+    "Measured ink by ink, only specks under 0.1% of the art are under 1 pt (thinnest 0.72 pt). The tree's '3S' knockouts and the squirrel's details hold."
+   ],
+   [
+    "Colours: 4 counted, really 3",
+    "note",
+    "OK, worth knowing",
+    "PANTONE 186 C (red), PANTONE 9225C (cream), and two blacks: plain K black and a CMYK rich black (72/67/64/77). On press those are one black screen, so it's a 3 colour job. Under the 5 limit either way."
+   ]
+  ],
+  "10x10": [
+   [
+    "Clean",
+    "note",
+    "Pass",
+    "Nothing under 1 pt."
+   ]
+  ],
+  "general": [
+   "Fixed while checking: files with Pantone spot colours were quietly falling back to the old whole-design line weight check. Inks are now read from the render when the file uses spots, so per-ink measuring works for these too.",
+   "Matt: yes, plain black and rich black are one ink. Very dark neutrals now merge into one black; GREENTONE counts 3 colours."
+  ]
+ },
+ "10": {
+  "4x4": [
+   [
+    "Fine detail standing on its own",
+    "fail",
+    "Agree",
+    "At 3.3\" x 4\" a full back design this busy has lots of thin pieces on their own (thinnest 0.36 pt): the garlic and carrot hatching, the wheat, the rolling pin and BUTTER labels, the storefront windows. They'd drop out at left chest size."
+   ]
+  ],
+  "10x10": [
+   [
+    "Holds up",
+    "note",
+    "Pass",
+    "At 8.3\" x 10\" (its real size) only specks under 0.1% are under 1 pt."
+   ]
+  ],
+  "general": [
+   "3 inks: cream, lavender, gold. No hidden strokes, no background, outlined. Built as a full back, so 10x10 is the size that matters.",
+   "Matt: agreed."
+  ]
+ },
+ "11": {
+  "4x4": [
+   [
+    "Engraving detail far too fine",
+    "fail",
+    "Agree",
+    "At 3.4\" x 4\" about 17% of the black is under 1 pt (thinnest 0.36 pt), and 1.6% of the art is thin lines on their own. The crest would turn to mush at left chest size."
+   ]
+  ],
+  "10x10": [
+   [
+    "Correction: my first numbers were wrong",
+    "false",
+    "My mistake",
+    "My 1.6% / 0.6% was measured at 12\" x 14.2\". At 8.45\" x 10\" the black screen is 2.1% thin pieces on their own."
+   ],
+   [
+    "Now needs attention",
+    "attention",
+    "Matt's call",
+    "Big prints: standalone fine detail of 1% or more of one screen is needs attention at 6\" and up on the long side ('some detail will be lost, but at this size in a busy print it's unlikely to be noticed'), and fails under 6\"."
+   ]
+  ],
+  "general": [
+   "2 inks: black and white. Engraving style artwork.",
+   "Matt: needs attention at 10x10. Detail will be lost, but it's a busy print and likely not noticed. 1% is OK as the line. Then chose: fail small, flag large (6\" long side).",
+   "Results after the change: Inn 4x4 fail, 10x10 attention. Cameron 4x4, Handpie 4x4 and Halifax 4x4 still fail."
+  ]
+ },
+ "12": {
+  "4x4": [
+   [
+    "Far too fine at 3.9\" x 4\"",
+    "fail",
+    "Agree",
+    "About 4.2% of the purple screen is thin pieces on their own: the crowd, the flags, the shark's shading, the crest. Under 6\", so it fails."
+   ]
+  ],
+  "10x10": [
+   [
+    "Line weight passes",
+    "note",
+    "Pass",
+    "At 9.6\" x 10\" only about 0.5% of the art is thin lines."
+   ],
+   [
+    "Speckle texture now flagged",
+    "attention",
+    "Fixed",
+    "Needs attention: 7,952 dots, median 0.57 pt. 'Tiny dots in the texture may drop out or fill in. Check the mesh for this print.'"
+   ]
+  ],
+  "general": [
+   "One ink, purple. 46 MB EPS, mostly the dot texture. No hidden strokes, background or transparency.",
+   "Matt: yes, flag them. New check 'Halftone dots and specks' (needs attention): 500+ separate dots under 1 pt across, median under 1 pt. Set at 500 rather than 50 so the 100 to 200 loose specks in Cameron and Dog Pound don't trigger it; Halifax (about 8,000) and the Inn (about 1,200) do."
+  ]
+ }
+}

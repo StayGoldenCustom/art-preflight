@@ -107,9 +107,19 @@ def test_magenta_background_left_out():
     assert "magenta" not in str(st["max_colours"]["detail"]) and st["max_colours"]["status"] == "pass"
 
 
-def test_artboard_sized_square_is_art():
+def test_rounded_artboard_sized_square_is_art():
     r = _run("sp_good.svg", "screenprint", "box_4x4")
     assert "has_background" not in {c["id"] for c in r["checks"]}
+
+
+def test_artboard_sized_rectangle_is_background_and_white_measured():
+    # Matt, 2026-12-11: a plain rectangle exactly filling the artboard is the garment colour.
+    # Line weight is measured per ink, so the thin black line cutting the white circle is seen
+    # as a gap, and the white measured on its own.
+    r = _run("sp_on_black.svg", "screenprint", "box_4x4")
+    st = {c["id"]: c for c in r["checks"]}
+    assert st["has_background"]["status"] == "attention" and "#000000" in st["has_background"]["detail"]
+    assert st["max_colours"]["detail"].startswith("1 colour")
 
 
 def test_checkerboard_and_shading_fail_embroidery():

@@ -76,6 +76,9 @@ class ScanResult:
     page_count: int = 1
     strokes: list = field(default_factory=list)       # (effective_width_pt, bbox)
     colours: dict = field(default_factory=dict)       # key -> rough RGB tuple or None for spot
+    stroke_info: list = field(default_factory=list)   # parallel to strokes: (also_filled, colour_key)
+    colour_uses: dict = field(default_factory=dict)   # key -> {'fill', 'stroke'}
+    fill_boxes: list = field(default_factory=list)    # (bbox, colour key) of every filled path
     transparency: list = field(default_factory=list)  # (reason, bbox)
     clips: list = field(default_factory=list)         # bbox
     pattern_fills: list = field(default_factory=list) # bbox
@@ -263,10 +266,12 @@ class _Walker:
                     pending_clip = False
                     if op in FILL_OPS and bbox:
                         self._record_paint(gs, bbox, fill=True)
+                        self.out.fill_boxes.append((bbox, gs.fill_key))
                     if op in STROKE_OPS and bbox:
                         self._record_paint(gs, bbox, fill=False)
                         eff = gs.line_width * _scale(gs.ctm)
                         self.out.strokes.append((eff, bbox))
+                        self.out.stroke_info.append((op in FILL_OPS, gs.stroke_key))
                     path_pts, path_ops = [], []
                 elif op == "sh":
                     self.out.gradients.append(None)
@@ -324,7 +329,7 @@ class _Walker:
         alpha = gs.fill_alpha if fill else gs.stroke_alpha
         pattern = gs.fill_pattern if fill else gs.stroke_pattern
         key = gs.fill_key if fill else gs.stroke_key
-        if alpha < 0.999:
+        if alpha < 0.99:  # 99%+ is an Illustrator rounding leftover; prints solid
             self.out.transparency.append((f"{'fill' if fill else 'stroke'} opacity {round(alpha * 100)}%", bbox))
         if gs.soft_mask:
             self.out.transparency.append(("opacity mask", bbox))
@@ -336,6 +341,7 @@ class _Walker:
             self.out.gradients.append(bbox)
         elif key:
             self.out.colours[key] = self._rgb_cache.get(key)
+            self.out.colour_uses.setdefault(key, set()).add('fill' if fill else 'stroke')
 
     def _record_image(self, xobj, bbox, gs: GState, has_alpha: bool):
         m = gs.ctm

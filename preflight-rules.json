@@ -1,5 +1,5 @@
 {
-  "version": "0.7.0",
+  "version": "0.8.0",
   "notes": "Thresholds marked status=confirmed came from Matt or Knowledge Hub SOPs. status=proposed are starting points to calibrate against the test set before go-live. Statuses: pass, attention, fail, cannot_check.",
   "accepted_files": {
     "vector": [
@@ -99,12 +99,46 @@
           "message": "Screen print needs vector art."
         },
         {
+          "id": "vectorize_source",
+          "min_dpi": 150,
+          "on_fail": "attention",
+          "status": "confirmed",
+          "fix": "clean_redraw",
+          "message": "The image is small for its print size ({dpi} DPI at {width} wide), so Vectorize will be guessing at the edges and fine texture. Clean & Redraw will likely give a better result.",
+          "note": "Raster sent for screen print under min_dpi at print size. Matt, 2026-12-11."
+        },
+        {
           "id": "min_line_weight",
           "threshold_pt": 1.0,
           "on_fail": "fail",
           "status": "confirmed",
           "measure": "strokes and outlined shapes at final size",
-          "message": "Lines thinner than 1 pt at print size will not hold on the screen."
+          "message": "Lines thinner than 1 pt at print size will not hold on the screen.",
+          "specks_max_pct": 0.5,
+          "message_specks": "A few tiny specks are under 1 pt ({pct} of the art). They may drop out, which won't change how the print looks.",
+          "message_attached": "Fine detail under 1 pt is attached to bigger shapes ({pct} of the art). It will lose some definition but will still print.",
+          "note": "Measured one ink (screen) at a time. Stroked lines under 1 pt fail. Thin pieces standing on their own at 1% or more of one screen (and 0.5%+ of the design): fail on prints under large_print_in on the long side, needs attention at large_print_in and up. Standalone pieces from 0.5% of the design below that: needs attention. Thin parts of bigger shapes (at least 4x the thin area): needs attention from 0.5%. Under 0.5% in total passes as specks. Matt, 2026-12-11.",
+          "isolated_fail_pct": 1.0,
+          "message_isolated": "Some fine detail under 1 pt stands on its own ({pct} of the art). It may fill in or drop out in places, but the design will still print.",
+          "large_print_in": 6.0,
+          "message_isolated_large": "Fine detail under 1 pt stands on its own ({pct} of one screen). Some detail will be lost, but at this size in a busy print it's unlikely to be noticed."
+        },
+        {
+          "id": "halftone_dots",
+          "min_dots": 500,
+          "max_median_pt": 1.0,
+          "on_fail": "attention",
+          "status": "confirmed",
+          "message": "Tiny dots in the texture ({n} dots, median {median} across) may drop out or fill in. Check the mesh for this print.",
+          "note": "Separate round pieces smaller than 1 pt across, counted per ink; the line weight check skips them. 500+ so a few loose specks (Cameron, Dog Pound: 100 to 200) don't trigger it; real textures (Halifax 8,000, Inn 1,200) do. Matt, 2026-12-11."
+        },
+        {
+          "id": "trace_outlines",
+          "max_pt": 0.25,
+          "on_fail": "attention",
+          "status": "confirmed",
+          "message": "Every shape has a hairline outline left over from tracing ({n} found, {colour}). Remove the strokes before separating. They aren't counted as a line weight problem or an ink colour.",
+          "note": "Strokes under max_pt at print size on a filled path. Matt, 2026-12-11."
         },
         {
           "id": "no_transparency",

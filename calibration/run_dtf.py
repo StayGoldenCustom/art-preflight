@@ -1,11 +1,13 @@
-"""Run DTF Preflight on calibration/dtf/incoming at 4x4" and 10x10" (fit on the long side).
-Writes dtf/out/results.json and the preview/marked images for the review pages."""
+"""Run Preflight on calibration/<method>/incoming at 4x4" and 10x10" (fit on the long side).
+Usage: python run_dtf.py [method]   (dtf, screenprint; default dtf)
+Writes <method>/out/results.json and the preview/marked images for the review pages."""
 import base64, json, sys, traceback
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "service"))
 from preflight.engine import run_preflight  # noqa: E402
 
-D = Path(__file__).parent / "dtf"
+METHOD = sys.argv[1] if len(sys.argv) > 1 else "dtf"
+D = Path(__file__).parent / METHOD
 OUT = D / "out"
 SIZES = {"4x4": ("box_4x4", 4.0), "10x10": ("wide_12", 10.0)}
 
@@ -17,13 +19,13 @@ def fit(r0):
 
 def run(f: Path):
     data = f.read_bytes()
-    probe = run_preflight(data, f.name, "dtf", "box_4x4", use_vision=False)
+    probe = run_preflight(data, f.name, METHOD, "box_4x4", use_vision=False)
     if "final_size_in" not in probe:
         return {"error": probe.get("summary") or probe.get("verdict"), "probe": probe.get("checks")}
     wide = fit(probe)
     res = {}
     for label, (preset, side) in SIZES.items():
-        r = run_preflight(data, f.name, "dtf", preset, use_vision=False,
+        r = run_preflight(data, f.name, METHOD, preset, use_vision=False,
                           target_width_in=side if wide else None, target_height_in=None if wide else side)
         stem = f"{f.stem}__{label}"
         for k in ("marked", "preview"):
@@ -38,8 +40,12 @@ def run(f: Path):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    allr = {}
+    only = sys.argv[2:]  # optional: re-run just these files, keep the rest of results.json
+    rf = OUT / "results.json"
+    allr = json.loads(rf.read_text(encoding="utf-8")) if only and rf.exists() else {}
     for f in sorted((D / "incoming").iterdir()):
+        if only and not any(o in f.name for o in only):
+            continue
         try:
             allr[f.name] = run(f)
         except Exception as e:
