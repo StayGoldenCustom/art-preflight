@@ -326,9 +326,10 @@ def split_inks(rgba: np.ndarray, inks):
             yield hex_colour(c), m.astype(np.uint8) * 255
 
 
-def tiny_dots(alpha: np.ndarray, dpi: float, max_in: float, max_dpi: float = 400.0):
+def tiny_dots(alpha: np.ndarray, dpi: float, max_in: float, max_dpi: float = 400.0, mask_out: list | None = None):
     """Separate pieces whose equivalent diameter and span are both under max_in (stipple,
-    halftone and speckle texture). Returns the list of diameters in inches."""
+    halftone and speckle texture). Returns the list of diameters in inches. With mask_out,
+    appends a boolean mask of the dots (at the working resolution) for highlighting."""
     factor = min(1.0, max_dpi / dpi)
     a = resample_alpha(alpha, factor) > 127
     work_dpi = dpi * factor
@@ -338,7 +339,7 @@ def tiny_dots(alpha: np.ndarray, dpi: float, max_in: float, max_dpi: float = 400
     areas = np.bincount(lab.ravel())[1:]
     objs = ndi.find_objects(lab)
     lim = max_in * work_dpi
-    out = []
+    out, ids = [], []
     for i, sl in enumerate(objs):
         if sl is None or areas[i] < 2:   # single pixels are render noise
             continue
@@ -346,7 +347,16 @@ def tiny_dots(alpha: np.ndarray, dpi: float, max_in: float, max_dpi: float = 400
         span = max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start)
         if d < lim and span < 2 * lim:
             out.append(d / work_dpi)
+            ids.append(i + 1)
+    if mask_out is not None and ids:
+        mask_out.append(np.isin(lab, ids))
     return out
+
+
+def shrink_mask(mask: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """Downsize a mask so any marked pixel survives (tiny dots would vanish with NEAREST)."""
+    img = Image.fromarray(mask.astype(np.uint8) * 255).resize(size, Image.BOX)
+    return np.asarray(img) > 0
 
 
 def all_white(rgba: np.ndarray) -> bool:

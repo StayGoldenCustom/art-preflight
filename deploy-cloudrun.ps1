@@ -14,7 +14,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Project,
     [string]$Region = "northamerica-northeast1",   # Montreal, keeps customer art in Canada
     [string]$Service = "sg-preflight",
-    [string]$FileHosts = ".supabase.co"             # where Lovable's signed file links come from
+    [string]$FileHosts = ".supabase.co;.lovable.cloud"   # where Lovable's signed file links come from (; separated: a comma would split the gcloud flag)
 )
 
 # Windows PowerShell 5.1 turns gcloud's informational stderr lines into errors,

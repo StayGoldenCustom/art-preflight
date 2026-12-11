@@ -630,9 +630,9 @@ def _screenprint(art: Art, checks: Checks, preview):
     inks = _ink_rgbs(art, drop_keys)
     stats, mask, min_w_in = {}, None, None
     art_px = max(1, int((art.rgba[..., 3] > 127).sum()))
-    dots = []
+    dots, dot_masks = [], []
     for hexc, ink_alpha in imaging.split_inks(art.rgba, inks):
-        dots += imaging.tiny_dots(ink_alpha, art.dpi, r("halftone_dots")["max_median_pt"] / 72)
+        dots += imaging.tiny_dots(ink_alpha, art.dpi, r("halftone_dots")["max_median_pt"] / 72, mask_out=dot_masks)
         st = {}
         m, mw = imaging.thin_features(ink_alpha, art.dpi, thr_pt / 72, stats=st)
         if m is None:
@@ -684,7 +684,12 @@ def _screenprint(art: Art, checks: Checks, preview):
                    + f" Thinnest: {min_found:.2f} pt.", overlay=ov)
     hd = r("halftone_dots")
     if len(dots) >= hd["min_dots"] and np.median(dots) * 72 < hd["max_median_pt"]:
-        checks.add("halftone_dots", "attention", hd["message"].format(n=f"{len(dots):,}", median=f"{np.median(dots) * 72:.2f} pt"))
+        dm = None
+        for m in dot_masks:
+            m = imaging.shrink_mask(m, preview.size)
+            dm = m if dm is None else (dm | m)
+        checks.add("halftone_dots", "attention", hd["message"].format(n=f"{len(dots):,}", median=f"{np.median(dots) * 72:.2f} pt"),
+                   overlay=imaging.mask_overlay(dm, preview.size) if dm is not None else None)
     else:
         checks.add("halftone_dots", "pass", "No texture of tiny dots.")
     if outlines:

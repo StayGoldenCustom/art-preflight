@@ -12,6 +12,7 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+import re
 from pathlib import PurePosixPath
 from urllib.parse import urlparse
 
@@ -26,7 +27,8 @@ log = logging.getLogger("preflight.app")
 
 SERVICE_KEY = os.environ.get("PREFLIGHT_SERVICE_KEY", "")
 MAX_BYTES = int(os.environ.get("PREFLIGHT_MAX_MB", "100")) * 1024 * 1024
-ALLOWED_HOST_SUFFIXES = tuple(h.strip() for h in os.environ.get("FILE_HOST_ALLOWLIST", ".supabase.co").split(",") if h.strip())
+# comma, semicolon or space separated (the deploy script uses ";" because gcloud splits its flag on commas)
+ALLOWED_HOST_SUFFIXES = tuple(h for h in re.split(r"[,;\s]+", os.environ.get("FILE_HOST_ALLOWLIST", ".supabase.co;.lovable.cloud")) if h)
 
 app = FastAPI(title="Stay Golden Custom Artwork Preflight")
 RULES = load_rules()

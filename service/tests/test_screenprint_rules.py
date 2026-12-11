@@ -81,6 +81,7 @@ def test_texture_of_tiny_dots_needs_attention():
     dots = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="0.5" fill="#5b2a86"/>' for x, y in rng.uniform(70, 330, (900, 2)))
     _, st = _run(FRAME + dots, 4.0)
     assert st["halftone_dots"]["status"] == "attention" and "mesh" in st["halftone_dots"]["detail"]
+    assert st["halftone_dots"].get("highlight")   # the dots are highlighted on the preview
 
 
 def test_plain_and_rich_black_are_one_ink():

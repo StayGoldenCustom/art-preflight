@@ -31,7 +31,7 @@ Drop `--no-vision` to include the Claude review. That needs credentials: `ant au
 
 All calls need `Authorization: Bearer <PREFLIGHT_SERVICE_KEY>`.
 
-- `POST /preflight` with JSON `{job_id, method, size_preset, file_url, file_name}`. `file_url` must be an https signed URL on a host in `FILE_HOST_ALLOWLIST` (default `.supabase.co`).
+- `POST /preflight` with JSON `{job_id, method, size_preset, file_url, file_name}`. `file_url` must be an https signed URL on a host in `FILE_HOST_ALLOWLIST` (default `.supabase.co;.lovable.cloud`; comma, semicolon or space separated).
 - `POST /preflight/upload` multipart `file, method, size_preset, use_vision` (for testing).
 - `POST /preflight/apply-review` with JSON `{result, review, reviewer}`. When the service didn't run the visual review itself, the result has `review.done: false`, a `review.request` (system prompt, user prompt, JSON schema) and `images.review` (the art on grey). The caller (Lovable AI, prompt 10) runs the review and posts the answer here; the service applies the rules and returns the final result. Safe to call again with a newer review.
 - `GET /health`
