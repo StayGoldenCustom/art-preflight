@@ -31,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "service"))
 from preflight.engine import run_preflight  # noqa: E402
 
-DROPBOX = Path.home() / "Dropbox" / "00 PRINTING"
+DROPBOX = Path.home() / "Dropbox" / "02 PRINTING"   # was 00 PRINTING until the folder was renamed (Dec 2026)
 FOLDERS = {
     "screenprint": DROPBOX / "Vectors for SCREEN PRINT",
     "dtf": DROPBOX / "DTF Print Files",
@@ -161,6 +161,15 @@ def main():
     for method, folder in FOLDERS.items():
         if not folder.exists():
             log(f"missing folder {folder}")
+            # Tell Matt (once until it's sent), so a renamed folder isn't silently skipped.
+            q = load(ALERTS, [])
+            if not any(a.get("file") == folder.name and not a.get("sent") for a in q):
+                q.append({"file": folder.name, "method": TITLE[method], "folder": str(folder), "sent": False,
+                          "checked": f"{datetime.now():%Y-%m-%d %H:%M}",
+                          "items": [{"label": "Watched folder", "status": "cannot_check",
+                                     "detail": f"The folder {folder} wasn't found, so nothing in it was checked. "
+                                               "It may have been renamed or moved."}]})
+                ALERTS.write_text(json.dumps(q[-500:], indent=1), encoding="utf-8")
             continue
         current = listing(folder)
         if method not in state:            # first run: snapshot only
