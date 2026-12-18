@@ -29,6 +29,9 @@ STATUS_RANK = {"pass": 0, "not_checked": 0, "attention": 1, "fail": 2, "cannot_c
 MAX_RENDER_SIDE = 6000
 LOOSE_CROP_RATIO = 0.90  # proposed: art narrower/shorter than 90% of artboard or canvas
 NATIVE_RASTER_DPI = 300.0
+# Rasters are analysed at no more than this DPI at final print size, like vectors (400).
+# A 7000 x 8225 px PNG checked at 4" x 4" was ~2,000 DPI and ran the 2 GB service out of memory.
+MAX_RASTER_DPI = 400.0
 _RENDER_LOCK = threading.Lock()  # anti-aliasing is a global MuPDF setting
 
 LABELS = {
@@ -64,6 +67,7 @@ class Art:
     kind: str                      # vector | raster
     rgba: np.ndarray | None = None # artwork cropped to art bounds, at analysis DPI (vector) or native px (raster)
     dpi: float = 0.0               # pixels per inch of rgba at final print size
+    source_dpi: float = 0.0        # raster only: the file's own DPI at final size (rgba may be reduced to MAX_RASTER_DPI)
     final_in: tuple = (0.0, 0.0)
     scale: float = 1.0             # vector: final inches per artwork inch
     size_basis: str = "artwork"    # entered | artwork | reduced
@@ -293,7 +297,10 @@ def open_art(file_name: str, data: bytes, size: dict, target: dict | None = None
     w_nat, h_nat = aw / NATIVE_RASTER_DPI, ah / NATIVE_RASTER_DPI
     s, art.size_basis = resolve_scale(w_nat, h_nat, size, target)
     art.final_in = (w_nat * s, h_nat * s)
-    art.dpi = aw / art.final_in[0]
+    art.dpi = art.source_dpi = aw / art.final_in[0]
+    if art.dpi > MAX_RASTER_DPI:
+        art.rgba = imaging.resample_rgba(art.rgba, round(max(art.final_in) * MAX_RASTER_DPI))
+        art.dpi = art.rgba.shape[1] / art.final_in[0]
     return art
 
 
@@ -587,7 +594,7 @@ def _screenprint(art: Art, checks: Checks, preview):
             checks.add("vectorize_source", "attention",
                        vs["message"].format(dpi=f"{art.dpi:.0f}", width=_fmt_in(art.final_in[0])))
         else:
-            checks.add("vectorize_source", "pass", f"{art.dpi:.0f} DPI at print size, enough to vectorize.")
+            checks.add("vectorize_source", "pass", f"{art.source_dpi or art.dpi:.0f} DPI at print size, enough to vectorize.")
         n, _ = imaging.count_colours(art.rgba)
         mx = r("max_colours")["max"]
         checks.fail_or("max_colours", n > mx, f"About {n} colours found (limit {mx}, highlight white counts).",
@@ -733,7 +740,7 @@ def _dtf(art: Art, checks: Checks, preview):
                "Raster file. That's fine for DTF; vector gives the cleanest edges.")
     min_dpi = r("min_resolution")["min_dpi"]
     if art.kind == "raster":
-        dpi = art.dpi
+        dpi = art.source_dpi or art.dpi
         checks.fail_or("min_resolution", dpi < min_dpi - 0.5,
                        f"{dpi:.0f} DPI at {_fmt_in(art.final_in[0])} wide. Good to about "
                        f"{_fmt_in(art.final_in[0] * dpi / min_dpi)} wide.",
@@ -880,9 +887,10 @@ def _embroidery(art: Art, checks: Checks, preview):
 
     res = r("min_resolution")
     if res and art.kind == "raster":
-        low = art.dpi < res["attention_below_dpi"]
-        checks.fail_or("min_resolution", low, f"About {art.dpi:.0f} DPI at this size.",
-                       f"About {art.dpi:.0f} DPI at this size.")
+        src = art.source_dpi or art.dpi
+        low = src < res["attention_below_dpi"]
+        checks.fail_or("min_resolution", low, f"About {src:.0f} DPI at this size.",
+                       f"About {src:.0f} DPI at this size.")
     bgm = r("mixed_background")
     if bgm and art.mixed_background:
         checks.add("mixed_background", bgm["on_fail"], bgm["message"])
