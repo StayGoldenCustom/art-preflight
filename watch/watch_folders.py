@@ -7,13 +7,17 @@ files added or changed since the last run. Only these checks (Matt's list):
   DTF: soft edges at 10x10; if flagged, again at 4x4, and only if still flagged it's an
        alert. Also semi-transparency over the allowed area (checked at 10x10).
 
-Anything flagged is queued in alerts.json; a scheduled Claude task posts them to Slack
-(--alerts lists unsent ones, --mark-sent marks them sent). Report page: watch/report.html.
+Anything flagged is queued in alerts.json. At the end of each run the unsent alerts are posted
+to Matt by the Art Tools Slack app through an incoming webhook (link saved in slack_webhook.txt,
+never committed), so they arrive as a DM that notifies. Before 2026-12-21 a Claude task posted them
+as Matt himself, which landed in his notes-to-self DM with no notification. Report: watch/report.html.
 
 The first run only takes a snapshot of what's already there, so the thousands of existing
 files aren't checked. Files still syncing (changed in the last 2 minutes) wait for the next run.
 
-Usage: python watch_folders.py              (check new files)
+Usage: python watch_folders.py              (check new files, then post unsent alerts to Slack)
+       python watch_folders.py --notify     (only post unsent alerts to Slack)
+       python watch_folders.py --test-slack (post a test message to check the webhook)
        python watch_folders.py --alerts     (print unsent alerts as JSON)
        python watch_folders.py --mark-sent  (mark all alerts sent)
        python watch_folders.py --rebuild    (just rebuild report.html)
@@ -24,6 +28,7 @@ import json
 import sys
 import time
 import traceback
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -49,6 +54,7 @@ SP_CHECKS = ("clipping_masks", "pattern_fills", "live_text")
 DTF_EDGE = "edge_semi_transparency"
 DTF_AREA = "large_semi_transparent_area"
 TITLE = {"screenprint": "Screen print", "dtf": "DTF"}
+WEBHOOK = HERE / "slack_webhook.txt"   # Art Tools incoming webhook link (gitignored)
 
 
 def log(msg):
@@ -139,8 +145,66 @@ the DTF folder (soft edges at 10x10 then 4x4, semi-transparent areas). No AI rev
     (HERE / "report.html").write_text(doc, encoding="utf-8")
 
 
+def slack_post(text: str) -> bool:
+    """Post to Matt via the Art Tools webhook. Returns True if Slack accepted it."""
+    if not WEBHOOK.exists():
+        log("no slack_webhook.txt, alerts stay queued")
+        return False
+    url = WEBHOOK.read_text(encoding="utf-8").strip()
+    if not url.startswith("https://hooks.slack.com/"):
+        log("slack_webhook.txt doesn't hold a Slack webhook link")
+        return False
+    req = urllib.request.Request(url, data=json.dumps({"text": text}).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            ok = r.status == 200
+    except Exception as e:
+        log(f"slack post failed: {type(e).__name__}: {e}")
+        return False
+    log("slack post ok" if ok else "slack post refused")
+    return ok
+
+
+def _short(detail: str) -> str:
+    """The Account Executive explanation without the customer quote, kept short."""
+    d = detail.split(' For the customer: "')[0]
+    extra = " (flagged at 10x10 and again at 4x4)" if "flagged at 10x10 and again at 4x4" in detail else ""
+    return (d if len(d) <= 220 else d[:217].rsplit(" ", 1)[0] + "...") + extra
+
+
+def notify():
+    q = load(ALERTS, [])
+    todo = [a for a in q if not a["sent"]]
+    if not todo:
+        return
+    n = len(todo)
+    lines = [f"*Preflight folder watch: {n} file{'s' if n != 1 else ''} need{'s' if n == 1 else ''} a look*"]
+    for title in ("Screen print", "DTF"):
+        group = [a for a in todo if a["method"] == title]
+        if group:
+            lines.append(f"\n*{title}*")
+            for a in group:
+                lines.append(f"*{a['file']}*")
+                for i in a["items"]:
+                    st = {"fail": "fail", "attention": "needs attention"}.get(i["status"], "couldn't check")
+                    lines.append(f"• {i['label']} ({st}): {_short(i['detail'])}")
+    lines.append("\nFull report: Art Preflight\\watch\\report.html on Matt's PC.")
+    if slack_post("\n".join(lines)):
+        for a in todo:
+            a["sent"] = True
+        ALERTS.write_text(json.dumps(q, indent=1), encoding="utf-8")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    if "--test-slack" in sys.argv:
+        print("sent" if slack_post("Preflight folder watch: test message. Alerts will arrive here.") else
+              "not sent, see watch.log")
+        return
+    if "--notify" in sys.argv:
+        notify()
+        return
     if "--rebuild" in sys.argv:
         report()
         return
@@ -202,7 +266,13 @@ def main():
     STATE.write_text(json.dumps(state), encoding="utf-8")
     RESULTS.write_text(json.dumps(items[:300], indent=1), encoding="utf-8")
     report()
+    notify()
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        log(traceback.format_exc()[-800:])
+        slack_post(f"Preflight folder watch couldn't run: {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")
+        raise

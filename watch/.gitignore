@@ -4,3 +4,4 @@ alerts.json
 out/
 watch.log
 report.html
+slack_webhook.txt
